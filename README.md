@@ -10,8 +10,6 @@ It combines:
 
 into a single structured pipeline that produces an actionable PDF report for presenters.
 
-This repository contains the full research prototype used in our CHI 2026 system paper and demo.
-
 ---
 
 ## Key Features
