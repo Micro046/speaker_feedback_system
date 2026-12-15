@@ -1,0 +1,101 @@
+{
+  "timings": {
+    "elapsed_sec": 219.6,
+    "stages_sec": {
+      "analyze_speech_tool": 53.3,
+      "detect_transitions_and_segments": 116.1,
+      "slide_extraction_tool": 184.7,
+      "build_face_cache_tool": 16.2,
+      "gaze_analysis_tool": 1.8,
+      "emotion_analysis_tool": 2.1,
+      "gesture_analysis_tool": 9.6
+    },
+    "report_sec": 4.3,
+    "intervals": 7,
+    "withheld": 4,
+    "content_failures": [],
+    "content_suggestions": 1,
+    "visual_failures": [],
+    "requests": 4,
+    "http_successes": 4,
+    "reported_usd": 0
+  },
+  "verifier": {
+    "withheld": 4,
+    "rejected": 2,
+    "accepted": 1
+  },
+  "detector_calls": 56,
+  "ocr_backend": {
+    "rapidocr": 7
+  },
+  "vlm_calls": 9,
+  "transcript_words": 543,
+  "duration_sec": 198.16,
+  "intervals": 7,
+  "assignment": {
+    "words": 543,
+    "assigned": 87,
+    "correct_including_offscreen": 537,
+    "visible_words": 85,
+    "correct_visible": 83,
+    "precision": 0.9540229885057471,
+    "recall": 0.9764705882352941,
+    "accuracy_including_offscreen": 0.988950276243094
+  },
+  "visibility_edges": {
+    "0.5": {
+      "matches": 8,
+      "predicted": 13,
+      "reference": 8,
+      "precision": 0.6153846153846154,
+      "recall": 1.0,
+      "f1": 0.7619047619047619,
+      "mae_sec": 0.2162499999999976,
+      "missed": [],
+      "extra": [
+        0.0,
+        3.5,
+        80.75,
+        195.0,
+        198.16
+      ]
+    },
+    "1": {
+      "matches": 8,
+      "predicted": 13,
+      "reference": 8,
+      "precision": 0.6153846153846154,
+      "recall": 1.0,
+      "f1": 0.7619047619047619,
+      "mae_sec": 0.2162499999999976,
+      "missed": [],
+      "extra": [
+        0.0,
+        3.5,
+        80.75,
+        195.0,
+        198.16
+      ]
+    },
+    "2": {
+      "matches": 8,
+      "predicted": 13,
+      "reference": 8,
+      "precision": 0.6153846153846154,
+      "recall": 1.0,
+      "f1": 0.7619047619047619,
+      "mae_sec": 0.2162499999999976,
+      "missed": [],
+      "extra": [
+        0.0,
+        3.5,
+        80.75,
+        195.0,
+        198.16
+      ]
+    }
+  },
+  "same_words_and_timestamps": true,
+  "speedup": 3.0113843351548266
+}

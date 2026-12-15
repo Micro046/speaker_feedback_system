@@ -155,7 +155,7 @@ def replay_items(words, focus, content, visual, bounds=None):
             items.append(dict(clip(group), title=title, cue=cue))
 
     opening = next((g for g in groups if g[0]["start"] < first_limit and len(g) >= 7
-                    and not re.search(r"\b(my name is|welcome to|thank you|hello|hi|g'day|known around|i'm from)\b", phrase(g), re.I)), None)
+                    and not re.search(r"\b(my name is|welcome to|thank you|hello|hi|g'day|known around|i'm from|i live in)\b", phrase(g), re.I)), None)
     add(opening, "Test the opening",
         "Stop here. Ask a listener what they expect to learn. If that differs from your aim, add the question your talk will answer.")
 

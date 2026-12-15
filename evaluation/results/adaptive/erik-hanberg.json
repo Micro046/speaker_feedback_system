@@ -1,0 +1,44 @@
+{
+  "timings": {
+    "elapsed_sec": 43.2,
+    "stages_sec": {
+      "analyze_speech_tool": 32.6,
+      "detect_transitions_and_segments": 39.6,
+      "slide_extraction_tool": 41.7,
+      "build_face_cache_tool": 0.4,
+      "gaze_analysis_tool": 0.1,
+      "emotion_analysis_tool": 0.1,
+      "gesture_analysis_tool": 0.1
+    },
+    "report_sec": 0.1,
+    "intervals": 0,
+    "withheld": 0,
+    "content_failures": [],
+    "content_suggestions": 0,
+    "visual_failures": [],
+    "requests": 0,
+    "http_successes": 0,
+    "reported_usd": 0
+  },
+  "verifier": {},
+  "detector_calls": 17,
+  "ocr_backend": {},
+  "vlm_calls": 0,
+  "transcript_words": 343,
+  "duration_sec": 128.95833333333334,
+  "intervals": 0,
+  "assignment": {
+    "words": 343,
+    "assigned": 0,
+    "correct_including_offscreen": 343,
+    "visible_words": 0,
+    "correct_visible": 0,
+    "precision": null,
+    "recall": null,
+    "accuracy_including_offscreen": 1.0
+  },
+  "false_slide_intervals": 0,
+  "raw_changes": 5,
+  "same_words_and_timestamps": true,
+  "speedup": 5.796296296296296
+}

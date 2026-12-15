@@ -1,0 +1,61 @@
+{
+  "timings": {
+    "elapsed_sec": 1615.0,
+    "stages_sec": {
+      "analyze_speech_tool": 78.5,
+      "detect_transitions_and_segments": 139.7,
+      "slide_extraction_tool": 1316.3,
+      "build_face_cache_tool": 178.2,
+      "gaze_analysis_tool": 17.1,
+      "emotion_analysis_tool": 26.4,
+      "gesture_analysis_tool": 64.8
+    },
+    "report_sec": 10.3,
+    "intervals": 48,
+    "withheld": 26,
+    "content_failures": [
+      9,
+      10,
+      11,
+      12,
+      22,
+      28,
+      30,
+      37,
+      39,
+      40,
+      41,
+      42,
+      48
+    ],
+    "content_suggestions": 4,
+    "visual_failures": [],
+    "requests": 109,
+    "http_successes": 22,
+    "reported_usd": 0
+  },
+  "verifier": {
+    "accepted": 4,
+    "rejected": 4,
+    "withheld": 26,
+    "abstained": 1,
+    "request_failed": 13
+  },
+  "detector_calls": 60,
+  "ocr_backend": {
+    "rapidocr": 10,
+    "qwen": 38
+  },
+  "vlm_calls": 95,
+  "transcript_words": 734,
+  "duration_sec": 270.03641913583493,
+  "samples": 54,
+  "positive_samples": 54,
+  "covered_positives": 52,
+  "false_positives": 0,
+  "uncovered_seconds": [
+    "187.5",
+    "202.5"
+  ],
+  "assigned_words": 722
+}

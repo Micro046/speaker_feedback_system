@@ -132,3 +132,37 @@ def remove_branding_bookends(slides, duration):
     if not labels[0] or labels[0]!=labels[1]:
         return slides
     return [dict(row,slide_id=i) for i,row in enumerate(slides[1:-1],1)]
+
+
+def filter_repeated_backdrop(slides):
+    """Reject a dominant short stage label while keeping distinct screen content.
+
+    This runs after OCR. It can avoid downstream camera work but cannot save the
+    time already spent detecting regions and reading them.
+    """
+    from collections import Counter
+    import re
+
+    if len(slides) < 10:
+        return slides
+    labels = [" ".join(re.findall(r"\w+", (s.get("ocr_text") or "").casefold())) for s in slides]
+    label, frequency = Counter(labels).most_common(1)[0]
+    if not 1 <= len(label.split()) <= 4 or frequency < .8 * len(slides):
+        return slides
+    stage = re.compile(r"\b(microphone|podium|stage|conference|lectern|speaker|stands|standing)\b", re.I)
+    if sum(bool(stage.search(s.get("description") or "")) for s in slides) < .6 * len(slides):
+        return slides
+
+    def branding(text):
+        # Preserve a distinct subtitle even when it shares the event heading.
+        if text == label or (len(text) >= 5 and text in label):
+            return True
+        if not text.startswith(label + " "):
+            return False
+        extra = text[len(label):].split()
+        return all(len(t) <= 2 or t in label or any(
+            len(t) >= 5 and len(t) == len(word) and sum(a != b for a, b in zip(t, word)) == 1
+            for word in label.split()) for t in extra)
+
+    kept = [s for s, text in zip(slides, labels) if not branding(text)]
+    return [dict(s, slide_id=i) for i, s in enumerate(kept, 1)]

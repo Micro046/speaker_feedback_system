@@ -1,0 +1,84 @@
+{
+  "timings": {
+    "elapsed_sec": 212.2,
+    "stages_sec": {
+      "analyze_speech_tool": 53.1,
+      "detect_transitions_and_segments": 114.7,
+      "slide_extraction_tool": 188.6,
+      "build_face_cache_tool": 9.9,
+      "gaze_analysis_tool": 1.7,
+      "emotion_analysis_tool": 2.0,
+      "gesture_analysis_tool": 5.5
+    },
+    "report_sec": 3.6,
+    "intervals": 4,
+    "withheld": 1,
+    "content_failures": [],
+    "content_suggestions": 1,
+    "visual_failures": [],
+    "requests": 3,
+    "http_successes": 3,
+    "reported_usd": 0
+  },
+  "verifier": {
+    "withheld": 1,
+    "accepted": 1,
+    "rejected": 2
+  },
+  "detector_calls": 56,
+  "ocr_backend": {
+    "qwen": 1,
+    "rapidocr": 3
+  },
+  "vlm_calls": 7,
+  "transcript_words": 543,
+  "duration_sec": 198.16,
+  "intervals": 4,
+  "assignment": {
+    "words": 543,
+    "assigned": 85,
+    "correct_including_offscreen": 537,
+    "visible_words": 85,
+    "correct_visible": 82,
+    "precision": 0.9647058823529412,
+    "recall": 0.9647058823529412,
+    "accuracy_including_offscreen": 0.988950276243094
+  },
+  "visibility_edges": {
+    "0.5": {
+      "matches": 8,
+      "predicted": 8,
+      "reference": 8,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mae_sec": 0.2162499999999976,
+      "missed": [],
+      "extra": []
+    },
+    "1": {
+      "matches": 8,
+      "predicted": 8,
+      "reference": 8,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mae_sec": 0.2162499999999976,
+      "missed": [],
+      "extra": []
+    },
+    "2": {
+      "matches": 8,
+      "predicted": 8,
+      "reference": 8,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mae_sec": 0.2162499999999976,
+      "missed": [],
+      "extra": []
+    }
+  },
+  "same_words_and_timestamps": true,
+  "speedup": 3.1163996229971724
+}

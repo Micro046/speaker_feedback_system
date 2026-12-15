@@ -1,0 +1,27 @@
+{
+  "retry-log": {
+    "http_status": {
+      "200": 13
+    },
+    "reported_usd": 0
+  },
+  "retry-visual-log": {
+    "http_status": {
+      "200": 30,
+      "429": 3,
+      "503": 2,
+      "504": 1
+    },
+    "reported_usd": 0
+  },
+  "content": {
+    "accepted": 9,
+    "rejected": 9,
+    "withheld": 26,
+    "abstained": 4
+  },
+  "visual": {
+    "Review": 42,
+    "Unavailable": 1
+  }
+}
