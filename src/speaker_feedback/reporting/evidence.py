@@ -59,3 +59,73 @@ def offline_review(s):
     if anchors:
         return "Shared wording: " + ", ".join(anchors[:3]) + ". Try pointing to the matching text as you introduce it."
     return "Compare the narration with the visual. If the link is unclear, explain what to look at in one sentence."
+
+
+def speech_review(slide):
+    """Only report repeated hesitation sounds backed by distinct timed occurrences."""
+    speech = slide["speech"]
+    tokens = re.findall(r"\b\w+\b", speech["speech_text"].casefold())
+    for word in ("um", "uh", "erm"):
+        events = (speech.get("filler_occurrences") or {}).get("words", [])
+        times = sorted({e["start"] for e in events if e.get("text", "").casefold()==word
+                        and slide["start_time"] <= e["start"] < slide["end_time"]})
+        if len(times) >= 2 and len(times) == tokens.count(word):
+            return (f'The transcript contains "{word}" at {times[0]:.2f} and {times[1]:.2f} seconds.',
+                    "Replay those moments and try a silent pause before continuing.")
+    return None
+
+
+def _source_span(value, source):
+    if not isinstance(value, str):
+        return ""
+    value = " ".join(value.split())
+    if not 1 <= len(value.split()) <= 12 or len(value)>120 or not any(c.isalnum() for c in value):
+        return ""
+    match = re.search(r"(?<!\w)"+re.escape(value)+r"(?!\w)", " ".join(source.split()), re.I)
+    return match.group() if match else ""
+
+
+def verify_coaching(slide, proposal):
+    """The model chooses evidence and an action. Only checked spans enter the report."""
+    spoken = slide["speech"]["speech_text"]
+    visual = slide["ocr_text"]
+    a = _source_span(proposal.get("slide_quote"),visual)
+    b = _source_span(proposal.get("speech_quote"),spoken)
+    action = proposal.get("action")
+    findings, advice = [], []
+    state = "abstained" if action=="abstain" else "rejected"
+    if a and b and len(b.split())>=2 and action in ("connect","point","pause"):
+        state = "accepted"
+        findings.append(f'Slide text “{a}” and transcript “{b}”.')
+        if action=="point" and set(a.lower().split()) & set(b.lower().split()):
+            advice.append(f'Try pointing to “{a}” as you say “{b}”.')
+        elif action=="pause":
+            advice.append(f'Try a short pause after “{b}” to give listeners time to locate “{a}”.')
+        else:
+            advice.append(f'When you say “{b}”, explain how it relates to “{a}” if the connection is unclear.')
+    check = speech_review(slide)
+    if check:
+        findings.append(check[0])
+        advice.append(check[1])
+    if not findings:
+        findings.append("No pair of source excerpts selected for coaching.")
+    return dict(alignment_assessment="review" if advice else "unavailable",
+                verification=state,evidence=findings,layout_note="",recommendations=advice)
+
+
+def verify_visual(data, proposal):
+    """Select a rehearsal exercise only if the requested measurement is available."""
+    options = {}
+    if data["gaze"]["distribution"]:
+        options["gaze"] = "Review the head-direction estimate against the recording before changing where you look."
+    if data["gesture"].get("pose_coverage"):
+        options["gesture"] = "Watch this interval without audio. Check whether your gestures emphasize your main point."
+    action = proposal.get("action")
+    if not isinstance(action,str) or action not in options:
+        action = None
+    return dict(slide_id=data["slide_id"],status="Review" if action else "Unavailable",
+                summary="Automated visual measurements only.",
+                gaze_feedback=str(data["gaze"]["distribution"] or "Insufficient visibility"),
+                gesture_feedback=str({k:v for k,v in data['gesture'].items() if v is not None} or "Insufficient visibility"),
+                facial_feedback="No inference about intent or confidence.",
+                coaching_tip=options.get(action,"No supported visual exercise selected."))
