@@ -34,7 +34,7 @@ from speaker_feedback.agents.tools.slide_ocr_tool import slide_extraction_tool  
 from speaker_feedback.agents.tools.speech_analysis_tool import analyze_speech_tool  # noqa: E402
 from speaker_feedback.reporting.semantic import similarity as semantic_similarity
 from speaker_feedback.config.thresholds import DEFAULT_THRESHOLDS_PATH, load_thresholds  # noqa: E402
-from speaker_feedback.reporting.rehearsal import words_from_speech
+from speaker_feedback.reporting.rehearsal import render_guide, words_from_speech
 from speaker_feedback.reporting.combined_recommendations import (  # noqa: E402
     ContentRunConfig,
     VisualRunConfig,
@@ -465,7 +465,14 @@ def _build_payloads(
     return content_report_payload, visual_report_payload
 
 
-def generate_report_pdf_from_video(video_path: str, presenter_start_sec: float | None = None):
+def _new_run_directory():
+    output_root = PROJECT_ROOT / "data" / "outputs" / "gradio"
+    output_root.mkdir(parents=True, exist_ok=True)
+    return Path(tempfile.mkdtemp(prefix=time.strftime("%Y%m%d_%H%M%S_"), dir=output_root))
+
+
+def generate_report_pdf_from_video(video_path: str, presenter_start_sec: float | None = None,
+                                   speech_only: bool = False):
     if not video_path:
         raise ValueError("Video file is required.")
 
@@ -482,13 +489,11 @@ def generate_report_pdf_from_video(video_path: str, presenter_start_sec: float |
     emotion_cfg = thresholds["emotion"]
     gesture_cfg = thresholds["gesture"]
 
-    detectron_model_path = _resolve_path("DETECTRON_MODEL_PATH", DEFAULT_DETECTRON_MODEL_PATH)
-    detectron_config_path = _resolve_path("DETECTRON_CONFIG_PATH", DEFAULT_DETECTRON_CONFIG_PATH)
     ocr_model_id = os.getenv("OCR_MODEL_ID", DEFAULT_OCR_MODEL_ID)
     whisper_model_size = os.getenv("WHISPER_MODEL_SIZE", "small")
     language = os.getenv("WHISPER_LANGUAGE", "en")
 
-    logs_text = _push_log(log_lines, "Step 1/7: Speech analysis")
+    logs_text = _push_log(log_lines, "Transcribing speech locally" if speech_only else "Step 1/7: Speech analysis")
     yield logs_text, None
     def speech_stage():
         return analyze_speech_tool(
@@ -499,7 +504,18 @@ def generate_report_pdf_from_video(video_path: str, presenter_start_sec: float |
             presenter_start_sec=presenter_start_sec,
         )
 
+    if speech_only:
+        # This path needs neither a detector checkpoint nor an OpenRouter key.
+        speech = speech_stage()
+        directory = _new_run_directory()
+        guide = render_guide(directory / "presentation_feedback_report.pdf", {}, {},
+                             words_from_speech(speech), Path(video_path).stem.replace("_", " "))
+        yield _push_log(log_lines, "Speech-only rehearsal guide ready"), str(guide)
+        return
+
     def slide_stage():
+        detectron_model_path = _resolve_path("DETECTRON_MODEL_PATH", DEFAULT_DETECTRON_MODEL_PATH)
+        detectron_config_path = _resolve_path("DETECTRON_CONFIG_PATH", DEFAULT_DETECTRON_CONFIG_PATH)
         return slide_extraction_tool(
             video_path=video_path,
             model_path=detectron_model_path,
@@ -640,9 +656,7 @@ def generate_report_pdf_from_video(video_path: str, presenter_start_sec: float |
         gesture_result=gesture_result,
     )
 
-    output_root = PROJECT_ROOT / "data" / "outputs" / "gradio"
-    output_root.mkdir(parents=True, exist_ok=True)
-    run_dir = Path(tempfile.mkdtemp(prefix=time.strftime("%Y%m%d_%H%M%S_"), dir=output_root))
+    run_dir = _new_run_directory()
 
     for name, payload in (
         ("content_report_payload.json", content_payload),
@@ -670,8 +684,8 @@ def generate_report_pdf_from_video(video_path: str, presenter_start_sec: float |
     yield logs_text, results["paths"]["combined_pdf"]
 
 
-def report_downloads(video_path, presenter_start_sec):
-    for log, guide in generate_report_pdf_from_video(video_path, presenter_start_sec):
+def report_downloads(video_path, presenter_start_sec, speech_only=False):
+    for log, guide in generate_report_pdf_from_video(video_path, presenter_start_sec, speech_only):
         appendix = Path(guide).with_name("technical_report.pdf") if guide else None
         yield log, guide, str(appendix) if appendix and appendix.is_file() else None
 
@@ -704,6 +718,8 @@ def build_app() -> gr.Blocks:
                     elem_classes=["prism-upload"],
                 )
                 presenter_start = gr.Number(label="Presenter starts at (seconds)", value=0, minimum=0)
+                speech_only = gr.Checkbox(label="Speech only · skip slide and camera analysis",
+                                          info="For talks without slides. Creates a local rehearsal guide without sending text to OpenRouter.")
             run_btn = gr.Button("Generate PRISM Report", elem_classes=["prism-primary"])
             with gr.Column(scale=1, elem_classes=["prism-panel", "prism-side"]):
                 gr.Markdown("### What happens next")
@@ -725,7 +741,7 @@ def build_app() -> gr.Blocks:
 
         run_btn.click(
             fn=report_downloads,
-            inputs=[video_file, presenter_start],
+            inputs=[video_file, presenter_start, speech_only],
             outputs=[log_out, pdf_out, technical_out],
         )
 

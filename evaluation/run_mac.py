@@ -133,7 +133,7 @@ async def run_report(**kwargs):
         kwargs[key].max_retries = 1
     kwargs["output_dir"] = out
     kwargs["model_name"] = model
-    async with httpx.AsyncClient(timeout=75, event_hooks={"response": [log_response]}) as http_client:
+    async with httpx.AsyncClient(timeout=75, event_hooks=report.FreeRoutePacer().hooks(log_response)) as http_client:
         client = AsyncOpenAI(base_url=report.OPEN_ROUTER_BASE_URL, api_key=secret, http_client=http_client, max_retries=0)
         original = report._load_open_router_model
         report._load_open_router_model = lambda model_name=model: OpenAIChatCompletionsModel(model=model, openai_client=client)

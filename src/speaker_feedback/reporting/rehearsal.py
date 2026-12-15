@@ -155,7 +155,7 @@ def replay_items(words, focus, content, visual, bounds=None):
             items.append(dict(clip(group), title=title, cue=cue))
 
     opening = next((g for g in groups if g[0]["start"] < first_limit and len(g) >= 7
-                    and not re.search(r"\b(my name is|welcome to|thank you|hello)\b", phrase(g), re.I)), None)
+                    and not re.search(r"\b(my name is|welcome to|thank you|hello|hi|g'day|known around|i'm from)\b", phrase(g), re.I)), None)
     add(opening, "Test the opening",
         "Stop here. Ask a listener what they expect to learn. If that differs from your aim, add the question your talk will answer.")
 
@@ -192,7 +192,9 @@ def replay_items(words, focus, content, visual, bounds=None):
             if items and items[-1]["title"] == "Connect speech and screen":
                 break
 
-    closing = next((g for g in reversed(groups) if g[-1]["end"] > last_limit and len(g) >= 6
+    signoff = next((i for i, g in enumerate(groups) if g[0]["start"] > last_limit
+                    and re.fullmatch(r"(so )?(thanks|thank you)( so much)?[.!]?", phrase(g), re.I)), len(groups))
+    closing = next((g for g in reversed(groups[:signoff]) if g[-1]["end"] > last_limit and len(g) >= 6
                     and not re.fullmatch(r"(thanks|thank you)( so much)?[.!]?", phrase(g), re.I)), None)
     add(closing, "Test the takeaway",
         "Record a second ending. State one action or idea just before signing off. Which ending can a listener summarize more easily?")
@@ -201,7 +203,7 @@ def replay_items(words, focus, content, visual, bounds=None):
         for slide in visual.get("slides", []):
             if slide.get("status") != "Review" or not slide.get("coaching_tip"):
                 continue
-            match = next((s for s in content.get("slides", []) if s["slide_id"] == slide["slide_id"]), None)
+            match = next((s for s in content.get("slides", []) if str(s["slide_id"]) == str(slide["slide_id"])), None)
             if match:
                 group = [w for w in words if match["start_time"] <= w["start"] < match["end_time"]]
                 add(group, "Watch the replay", slide["coaching_tip"])

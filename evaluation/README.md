@@ -68,3 +68,9 @@ The content model proposes two spans and an exercise. A deterministic verifier c
 Run `PYTHONPATH=src .venv/bin/python evaluation/review_reports.py emily erik-hanberg schoolwiki entity-explosion wikimania-age-verification` to render automatic.pdf in each completed run folder without additional model calls. Use only trusted local pickle files. The rehearsal guide uses the original timestamped speech across cuts, including words outside detected screens. It proposes emphasis or a pause, then selects up to three replay prompts using the transcript and available checked recommendations. Its timestamps are displayed in whole seconds. The technical PDF retains diagnostic measurements.
 
 An optional local editor-notes.json produces a separate reviewed.pdf. The renderer derives timestamps from exact transcript matches and rejects unknown excerpts. The suggestions in this version are editorial examples. Exclude them from automated results and any evaluation of the app's unaided output.
+
+### Free-route recovery
+
+The application and Mac runner now share a request schedule between the content and visual agents within each run. Requests start at least 3.2 seconds apart. An HTTP 429 response extends the wait using a numeric Retry-After value or a 60-second default. Independent jobs can still share a provider quota. Do not start multiple jobs against the same key when measuring request failures.
+
+For a trusted local run with missing responses, use `PYTHONPATH=src .venv/bin/python evaluation/retry_content.py entity-explosion`. Add `--visual` for the visual review. The first visual recovery includes unavailable results because the earlier runner conflated request failures and abstentions. Further visual recoveries revisit only explicit failures. Outputs starting with retry are separate from timed results. Report their request counts separately. The local speech-only path needs no API key and is an explicit user selection, independent of the detector test.

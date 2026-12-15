@@ -28,7 +28,7 @@ into a single structured pipeline that produces an actionable PDF report for pre
 
 ## What the User Gets
 
-The Gradio app produces two downloads.
+Choose **Speech only** for a recording without visible slides. This runs local speech analysis and creates a rehearsal guide without calling OpenRouter or the slide detector. The default full analysis produces two downloads.
 
 - **Rehearsal guide**. Start with a timestamped excerpt, a suggested delivery change and a listener check. Where there is enough material, a second page gives up to three moments to replay. Speech-only recordings can use this guide too.
 - **Technical report**. Inspect detected intervals, slide text, speech excerpts and available measurements. The app saves both input payloads locally.

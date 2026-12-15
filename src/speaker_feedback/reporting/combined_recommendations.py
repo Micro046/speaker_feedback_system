@@ -4,6 +4,7 @@ from .rehearsal import render_guide
 from .evidence import prepare, verify_coaching, verify_visual
 
 import asyncio
+import httpx
 import json
 import os
 import re
@@ -33,12 +34,40 @@ OPEN_ROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL_NAME = "openrouter/free"
 
 
+class FreeRoutePacer:
+    """Share one request schedule across content, visual and retry calls per run."""
+    def __init__(self, interval=3.2):
+        self.interval = interval
+        self.next_start = 0.0
+        self.lock = asyncio.Lock()
+
+    async def before_request(self, request):
+        async with self.lock:
+            loop = asyncio.get_running_loop()
+            while self.next_start > loop.time():
+                await asyncio.sleep(self.next_start - loop.time())
+            self.next_start = loop.time() + self.interval
+
+    async def after_response(self, response):
+        if response.status_code == 429:
+            try:
+                delay = float(response.headers.get("retry-after", "60"))
+            except ValueError:
+                delay = 60
+            self.next_start = max(self.next_start, asyncio.get_running_loop().time() + max(delay, self.interval))
+
+    def hooks(self, *loggers):
+        return {"request": [self.before_request], "response": [self.after_response, *loggers]}
+
+
 def _load_open_router_model(model_name: str = DEFAULT_MODEL_NAME) -> OpenAIChatCompletionsModel:
     load_dotenv(r"./.env", override=True)
     api_key = os.getenv("OPEN_ROUTER")
     if not api_key:
         raise RuntimeError("OPEN_ROUTER env var not set.")
-    client = AsyncOpenAI(base_url=OPEN_ROUTER_BASE_URL, api_key=api_key)
+    hooks = FreeRoutePacer().hooks() if model_name == DEFAULT_MODEL_NAME or model_name.endswith(":free") else {}
+    client = AsyncOpenAI(base_url=OPEN_ROUTER_BASE_URL, api_key=api_key, max_retries=0,
+                         http_client=httpx.AsyncClient(timeout=75, event_hooks=hooks))
     return OpenAIChatCompletionsModel(model=model_name, openai_client=client)
 
 
@@ -369,7 +398,7 @@ async def _analyze_visual_slide(
     sid = slide_data.get("slide_id")
 
     def _fallback(exc: Exception) -> dict:
-        return {"action":"abstain"}
+        return {"action":"abstain", "_request_failed": True}
 
     proposal = await _run_agent_with_retries(
         agent=agent,
@@ -379,7 +408,10 @@ async def _analyze_visual_slide(
         backoff_base_sec=cfg.backoff_base_sec,
         fallback_fn=_fallback,
     )
-    return verify_visual(slide_data, proposal)
+    result = verify_visual(slide_data, proposal)
+    if proposal.get("_request_failed"):
+        result["status"] = "Analysis Failed"
+    return result
 
 
 async def generate_visual_report(
