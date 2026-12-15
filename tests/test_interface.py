@@ -12,7 +12,14 @@ def test_sample_cycle_has_distinct_exercises():
 
 
 def test_private_transcript_is_escaped():
-    focus = choose_exercise([{"text": "<script>bad()</script>", "start": 2, "end": 5}])
+    focus = choose_exercise(
+        [
+            {"text": word, "start": 2 + i * 0.3, "end": 2 + (i + 1) * 0.3}
+            for i, word in enumerate(
+                "Please check this <script>bad()</script> before moving to the next step.".split()
+            )
+        ]
+    )
     card = ui.coaching_card(focus)
     assert "<script>" not in card and "&lt;script&gt;" in card
     assert "00:02 - 00:05" in card

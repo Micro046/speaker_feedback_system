@@ -6,25 +6,28 @@
 
 ![PRISM with a recording uploader and an interactive practice example](docs/prism.png)
 
-## Try PRISM
+## Quick start
 
-Use **Next example** to explore three sample passages without uploading anything. Open **Original sentence** and **How to practice** to compare the wording and try the exercise.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [download or clone the project](docs/setup.md#get-the-project). Open a terminal in the extracted project folder. The default speech analysis runs locally on a CPU without an API key.
 
-### On a Mac
-
-With [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, double-click **Start PRISM.command** in the project folder. Keep its Terminal window open. Press **Control-C** to stop. The launcher reuses the project environment when available.
-
-### From a terminal
-
-For a fresh checkout with uv and Python 3.11, run these commands from the project folder.
+Run these commands once to install the dependencies.
 
 ```sh
 uv venv --python 3.11
 uv pip install -r requirements.txt
-.venv/bin/python gradio_app.py --open
 ```
 
-For Windows, see the [PowerShell instructions](docs/setup.md#windows). If you already have the project environment, run only the launch command.
+Start the app with the same command on Windows, Linux or macOS.
+
+```sh
+uv run --no-project python gradio_app.py --open
+```
+
+Keep the terminal open while using PRISM. Press **Ctrl+C** to stop it. See the [setup guide](docs/setup.md) for platform-specific instructions and testing status.
+
+## Your first rehearsal
+
+Select **Next example** to explore a sample without uploading a video. Open **Original sentence** and **How to practice** to compare the wording and try the exercise.
 
 Upload a recording, set the start time to skip any host introduction, and select **Create rehearsal guide**. The first transcription downloads Whisper weights if needed. The coaching card and PDF use the same exercise.
 
@@ -34,6 +37,15 @@ Upload a recording, set the start time to skip any host introduction, and select
 | **[Speech + slides](docs/setup.md#full-analysis)** | Slide presentations and screen demonstrations | Rehearsal guide, technical PDF and analysis JSON |
 
 Speech-only analysis runs locally. Full analysis sends selected text and measurements to the OpenRouter free route. Use recordings cleared for that processing. Generated files stay under `data/outputs/gradio/<run>/`.
+
+## How to read the PDF
+
+1. **Replay the timestamped excerpt.** Check the transcript against the recording, especially names and figures.
+2. **Keep what works.** Look for a specific feature worth preserving, such as a question or a concrete example. When the evidence is limited, the guide gives you a listening prompt instead.
+3. **Try one change.** Record a second take using the cue or fill in the practice template in your own words.
+4. **Compare both takes.** Ask a listener what they remember. When additional excerpts are available, the second page suggests other moments to review.
+
+The guide samples individual moments. It cannot determine how an audience actually responded or grade the whole talk.
 
 ## Explore the project
 

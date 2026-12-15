@@ -83,18 +83,87 @@ def screen_example(words, content):
         example = match[1].strip()
         return dict(
             clip(group),
+            keep=f"You use the same phrase as the slide, “{shared}”, then name examples such as {example}. That gives listeners a way to connect the screen to your words.",
             headline="Show one example first",
-            why=f"“{shared.capitalize()}” appears on screen and in your explanation. Start with one example so listeners have something concrete to look for.",
-            example=f"Let’s look at one example of {shared}. [Pause] Start with {example}. What do you notice?",
+            why=f"The list moves from {example} to {match[2]} and beyond. Someone still reading the slide may miss the first example.",
+            example=f"Let’s look at {example} first. [Pause] Notice ___. This matters because ___.",
+            kind="Practice template",
             cue=f"Keep the screen still as you say “{example}”. Give people a moment to look, then explain one detail before moving on.",
             check="Can a listener name the first example and say why you chose it?",
         )
 
 
+def delivery(group, split, *, question=False, number=None):
+    """Distinguish a measured word boundary from a suggested change in delivery."""
+    left, right = phrase(group[:split]), phrase(group[split:])
+    gap = group[split]["start"] - group[split - 1]["end"]
+    anchor = phrase(group[max(0, split - 3) : split]).rstrip(",.!?")
+    if question:
+        keep = "You ask a short question before explaining the idea. It gives listeners something specific to listen for."
+        headline = "Give the question room"
+        check = "How would you answer the question in your own words?"
+    elif number:
+        keep = f"You give a concrete figure, “{number.group()}”. Keep it and the words that explain what it measures."
+        headline = "Let the number sink in"
+        check = "Can a listener repeat the number and tell you what it measures?"
+    else:
+        link = right.split()[0].lower()
+        keep = {
+            "but": "The word “but” signals a change of direction. Keep that contrast so the second point stands out.",
+            "because": "You introduce a reason with “because”. Keep the explanation next to the claim it supports.",
+            "before": "You use “before” to put events in order. Keep that cue when you describe the sequence.",
+            "then": "You mark the next step with “then”. Keep that signal to help listeners follow the sequence.",
+        }.get(link)
+        headline = "Give each idea its own beat"
+        check = "Can a listener paraphrase both parts after hearing the line once?"
+    data = dict(clip(group), keep=keep, headline=headline, check=check)
+    if gap >= 0.65:
+        # Don't prescribe extra silence when the speaker already separates the ideas.
+        data.update(
+            keep=(keep or "")
+            + f" The transcript timing already shows about {gap:.1f} seconds between the two parts.",
+            headline="Bring the answer forward"
+            if question
+            else "Explain why the number matters"
+            if number
+            else "Bring out the second point",
+            why=f"The next part has {len(right.split())} words. Try stating why the figure matters before adding detail."
+            if number
+            else f"The next part has {len(right.split())} words. Try leading with the one idea you want people to remember.",
+            kind="Practice template",
+            example=(left + " The short answer is ___.")
+            if question
+            else (left + " That matters because ___.")
+            if number
+            else "My first point is ___. The next point is ___.",
+            cue="Keep your existing pause. Fill the blank in your own words, then add the supporting detail. Compare both takes."
+            if question or number
+            else "Keep the pause. Record the two points separately, then join them in a single take.",
+        )
+        if number and not question:
+            data["check"] = "Can a listener recall the number and explain why it matters here?"
+    else:
+        count = len(phrase(group).split())
+        why = f"In this {count}-word passage, the words after “{anchor}” follow closely. Try a pause there and listen for whether the first idea stands out."
+        if question:
+            why = "The explanation follows closely after the question. Try giving listeners a moment to form their own answer."
+        data.update(
+            why=why,
+            kind="Delivery cue",
+            example=f"{left.rstrip(',')}  [pause]  {right}",
+            cue=f"After “{anchor}”, wait one beat before continuing. Keep the wording the same so you can compare the timing.",
+        )
+    return data
+
+
 def choose_exercise(words):
     choices = []
     groups = list(passages(words))
-    number = r"(?<![\w.])(?:\$)?\d[\d,]*(?:\.\d+)?\b"
+    number = re.compile(
+        r"(?<![\w.])(?:(?:about|over|nearly|around|more than|less than|at least|up to) )?"
+        r"[$€£]?\d+(?:,\d{3})*(?:\.\d+)?\b(?:%| (?:hundred|thousand|million|billion|trillion|percent)\b)?",
+        re.I,
+    )
     for index, group in enumerate(groups):
         # Let the audience think before answering a short, explicit question.
         if (
@@ -106,16 +175,8 @@ def choose_exercise(words):
             and phrase(groups[index + 1]).endswith(".")
             and len(phrase(group + groups[index + 1])) <= 210
         ):
-            answer = phrase(groups[index + 1])
-            return dict(
-                clip(group + groups[index + 1]),
-                headline="Give the question room",
-                why="A question invites listeners to make a prediction. Let them form an answer before you give yours.",
-                cue="Try a two-second pause after the question. Record a second version with a shorter pause and compare the two.",
-                example=f"{phrase(group)}  [pause]  {answer}",
-                check="Could a listener start forming an answer before hearing yours?",
-            )
-        if len(group) < 6 or len(phrase(group)) > 225:
+            return delivery(group + groups[index + 1], len(group), question=True)
+        if len(group) < 6 or len(phrase(group)) > 225 or phrase(group).endswith((",", ":", ";")):
             continue
         if (
             re.search(number, phrase(group))
@@ -126,6 +187,7 @@ def choose_exercise(words):
             following = groups[index + 1]
             if (
                 len(following) >= 4
+                and phrase(following).endswith((".", "!", "?"))
                 and len(phrase(group + following)) <= 215
                 and following[0]["start"] - group[-1]["end"] <= 1.6
             ):
@@ -134,13 +196,18 @@ def choose_exercise(words):
             continue
         for i in range(4, len(group) - 3):
             left, right = phrase(group[:i]), phrase(group[i:])
-            if re.search(
-                r"\b(and|but|before|because|then|so|while|which|where|like)\b",
-                right.split()[0],
-                re.I,
+            if re.match(r"and\b", right, re.I) and not (
+                left.endswith(",")
+                or re.match(
+                    r"and (?:I|we|they|it|you|he|she|let|found|saw|gave|made|took|[a-z]+ed)\b",
+                    right,
+                    re.I,
+                )
             ):
+                continue
+            if re.match(r"(and|but|before|because|then|so|while)\b", right, re.I):
                 score = 3
-            elif left.endswith(","):
+            elif left.endswith(",") and re.match(r"(I|we|they|it|you|he|she)\b", right, re.I):
                 score = 2
             else:
                 continue
@@ -151,28 +218,13 @@ def choose_exercise(words):
             choices.append((score - abs(i - len(group) / 2) / len(group), group, i))
     if choices:
         _, group, i = max(choices, key=lambda item: item[0])
-        left, right = phrase(group[:i]), phrase(group[i:])
-        numeric = re.search(number, left)
+        return delivery(group, i, number=re.search(number, phrase(group[:i])))
+    usable = [g for g in groups if len(phrase(g).split()) >= 5 and len(phrase(g)) <= 215]
+    if usable:
+        group = max(usable, key=lambda g: (phrase(g).endswith((".", "!", "?")), min(len(g), 18)))
         return dict(
             clip(group),
-            headline="Let the number sink in" if numeric else "Give each idea its own beat",
-            why=(
-                "A number is easier to remember when listeners have a moment to picture its scale."
-                if numeric
-                else "A short pause can help listeners hear where one thought ends and the next begins."
-            ),
-            cue=f"Pause after “{phrase(group[i - 3 : i]).rstrip(',.!?')}”. Take one quiet beat, then finish the thought.",
-            example=f"{left.rstrip(',')}  [pause]  {right}",
-            check=(
-                "Can a listener repeat the number and tell you what it measures?"
-                if numeric
-                else "Can a listener paraphrase both parts after hearing the line once?"
-            ),
-        )
-    if words:
-        group = max(groups, key=lambda g: min(len(g), 18))[:18]
-        return dict(
-            clip(group),
+            kind="Practice template",
             headline="Choose one phrase to stress",
             why="A clear emphasis gives listeners a cue about what to remember.",
             cue="Underline the words you want a listener to repeat. Slow down just for those words.",
@@ -287,12 +339,16 @@ def replay_items(words, focus, content, visual, bounds=None):
         (
             g
             for g in reversed(groups[:signoff])
-            if g[-1]["end"] > last_limit
+            if g[0]["start"] >= focus["end"]
+            and g[-1]["end"] > last_limit
             and len(g) >= 6
+            and len(phrase(g)) <= 230
             and not re.fullmatch(r"(thanks|thank you)( so much)?[.!]?", phrase(g), re.I)
         ),
         None,
     )
+    if closing and re.search(r"\b(thanks|thank you)\b", phrase(closing), re.I):
+        closing = None
     add(
         closing,
         "Test the takeaway",
@@ -380,24 +436,53 @@ class Guide:
         self.text(794, f"{number} / {total}", 10, "Helvetica-Bold", x=521, width=40)
 
     def first(self, f):
-        self.label(90, "Your next rehearsal")
-        self.text(110, f["headline"], 27, "Helvetica-Bold", height=72)
-        self.text(184, f["why"], 14, color=MUTED, height=56)
-        self.box(44, 253, 507, 136, "#F1F4F6")
-        self.label(268, "Transcript     /     " + span(f), 62)
-        self.text(294, f["text"], 15, "Times-Roman", x=62, width=469, height=82)
-        self.box(44, 401, 507, 151, "#E5F5EF")
-        self.box(44, 401, 4, 151, TEAL)
-        self.label(418, "Try saying it this way", 62)
-        self.text(444, f["example"], 15, "Times-Roman", x=62, width=469, height=95)
-        self.label(582, "Record a second take")
-        self.text(606, f["cue"], 14, height=60)
-        self.label(683, "How to tell if it worked")
-        self.text(706, f["check"], 15, "Helvetica-Bold", height=64)
+        self.label(84, "Rehearsal focus   /   " + span(f))
+        self.text(105, f["headline"], 24, "Helvetica-Bold", height=63)
+        self.box(44, 178, 507, 114, "#F1F4F6")
+        self.label(191, "From your transcript", 60)
+        self.text(212, f["text"], 14, "Times-Roman", x=60, width=475, height=74)
+        self.label(314, "What to keep" if f.get("keep") else "What to listen for")
+        self.text(335, f.get("keep") or f["why"], 13, height=69)
+        self.text(413, "WHAT TO TRY", 10, "Helvetica-Bold", "#934710")
+        self.text(
+            434,
+            f["why"]
+            if f.get("keep")
+            else "Compare the original with a take that changes only the timing."
+            if f.get("kind") == "Delivery cue"
+            else f["cue"],
+            13,
+            height=69,
+        )
+        self.box(44, 513, 507, 151, "#E5F5EF")
+        self.box(44, 513, 4, 151, TEAL)
+        self.label(528, f.get("kind", "Suggested wording") + "   /   Next take", 60)
+        if f.get("kind") == "Delivery cue":
+            self.text(553, f["cue"], 15, "Helvetica-Bold", x=60, width=475, height=81)
+        else:
+            self.text(
+                550,
+                f["example"],
+                14,
+                "Times-Roman",
+                x=60,
+                width=475,
+                height=58 if f.get("keep") else 95,
+            )
+            if f.get("keep"):
+                self.text(611, f["cue"], 11.5, x=60, width=475, height=48)
+        self.label(692, "Check after one playback")
+        self.text(715, f["check"], 15, "Helvetica-Bold", height=60)
 
     def replay(self, items):
         self.label(90, "Replay guide")
-        self.text(110, "What to listen for", 27, "Helvetica-Bold")
+        self.text(110, "Check the rest of your talk", 25, "Helvetica-Bold")
+        self.text(
+            147,
+            "Replay each excerpt. Decide what to keep and what to change.",
+            12,
+            color=MUTED,
+        )
         step = min(235, 540 / len(items))
         for i, item in enumerate(items):
             top = 174 + i * step
@@ -410,12 +495,12 @@ class Guide:
             top = 174 + len(items) * 193
             self.box(44, top, 507, 1, RULE)
             self.label(top + 17, "After playback")
-            self.text(top + 42, "What will you change on the next take?", 15, "Helvetica-Bold")
+            self.text(top + 42, "What worked well enough to keep?", 15, "Helvetica-Bold")
             for offset in range(90, 710 - int(top), 32):
                 self.box(44, top + offset, 507, 0.7, RULE)
             if len(items) == 1:
                 self.box(44, top + 159, 507, 36, "#FFFFFF")
-                self.text(top + 163, "What did your listener remember?", 15, "Helvetica-Bold")
+                self.text(top + 163, "What will you change on the next take?", 15, "Helvetica-Bold")
         self.box(44, 719, 507, 46, "#F9F2E4")
         self.text(
             732,

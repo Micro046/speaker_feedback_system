@@ -66,3 +66,39 @@ def test_grounded_list_and_question():
     assert "matter?  [pause]" in choose_exercise(qa)["example"]
     qa[4]["start"] += 20
     assert "matter?  [pause]" not in choose_exercise(qa)["example"]
+
+
+def test_existing_pause_and_full_amount_are_preserved():
+    words = timed(
+        "Our board managed a $50 million annual budget. We used it to support local schools."
+    )
+    for word in words[8:]:
+        word["start"] += 0.7
+        word["end"] += 0.7
+    focus = choose_exercise(words)
+    assert "$50 million" in focus["keep"]
+    assert "0.9 seconds" in focus["keep"]
+    assert "[pause]" not in focus["example"]
+    assert "Keep your existing pause" in focus["cue"]
+
+
+def test_no_forced_verdict_or_exercise_for_sparse_evidence():
+    assert choose_exercise(timed("Hello there.")) is None
+    focus = choose_exercise(timed("Our volunteers read to children every week."))
+    assert not focus.get("keep")
+    assert focus["kind"] == "Practice template"
+
+
+def test_preserve_qualified_figures():
+    focus = choose_exercise(
+        timed("We visited over 20,000 schools and returned to each one in spring.")
+    )
+    assert "over 20,000" in focus["keep"]
+
+
+def test_earlier_sentence_is_not_labeled_as_the_ending():
+    words = timed(
+        "We should start with this particular issue. We counted 125 objects and found five different colours."
+    )
+    focus = choose_exercise(words)
+    assert all(item["title"] != "Test the takeaway" for item in replay_items(words, focus, {}, {}))

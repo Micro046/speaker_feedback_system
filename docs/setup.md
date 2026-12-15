@@ -2,7 +2,7 @@
 
 [Project overview](../README.md) · [Code guide](code-guide.md) · [Evaluation](../evaluation/README.md)
 
-PRISM runs on the computer that starts the app. No Paperspace account, CUDA GPU or paid model is needed for the default speech workflow. The public source distribution is designed for local use. It does not include a hosted service.
+PRISM runs on the computer that starts the app. No cloud account, dedicated GPU or paid model is needed for the default speech workflow. The public source distribution is designed for local use. It does not include a hosted service.
 
 ## Get the project
 
@@ -49,7 +49,7 @@ The first transcription needs an internet connection to download Whisper unless 
 
 ## Full analysis
 
-Full mode adds slide detection, OCR, delivery measurements and remote coaching. Use the existing configured environment on the project Mac. The speech installation alone does not provide the full model stack.
+Full mode adds slide detection, OCR, delivery measurements and remote coaching. The speech installation alone does not provide the full model stack.
 
 ### Model files
 
@@ -80,7 +80,7 @@ Copy [.env.example](../.env.example) to `.env` only if you do not have one. Set 
 
 ### Platform notes
 
-- **Apple Silicon**. The development Mac uses PyTorch 2.2.2, torchvision 0.17.2, MediaPipe 0.10.21, facenet-pytorch 2.6.0, EmotiEffLib 1.1.1, Ultralytics 8.4.237, Transformers 4.57.6, RapidOCR ONNX Runtime 1.4.4 and openai-agents 0.27.0. Detectron2 was built from revision `120de07ce38535a4ad7de8b0d88112a6d4f693c5` with the C++ flag `-Wno-invalid-specialization`. These are environment notes. A fresh full install has not been validated.
+- **Apple Silicon**. The tested configuration used PyTorch 2.2.2, torchvision 0.17.2, MediaPipe 0.10.21, facenet-pytorch 2.6.0, EmotiEffLib 1.1.1, Ultralytics 8.4.237, Transformers 4.57.6, RapidOCR ONNX Runtime 1.4.4 and openai-agents 0.27.0. Detectron2 was built from revision `120de07ce38535a4ad7de8b0d88112a6d4f693c5` with the C++ flag `-Wno-invalid-specialization`. These are environment notes. A fresh full install has not been validated.
 - **Mac acceleration**. The Gradio app and [timed runner](../evaluation/run_mac.py) can use the same local four-bit MLX model. The runner selects MLX explicitly. The app detects `.venv/prism-mlx/bin/python` with mlx-vlm 0.8.4 and the [local Qwen snapshot](../src/speaker_feedback/slide_analysis/mlx_client.py). Set `PRISM_MLX_MODEL` to override its location. Set `PRISM_OCR_DEVICE=transformers` to force the Transformers backend. The app uses Transformers by default when MLX is absent.
 - **Older CUDA experiments**. The [archived dependencies](../requirements/cuda-legacy.txt) and [cloud scripts](../scripts/legacy/) are retained for historical reference. The public installer does not use them.
 

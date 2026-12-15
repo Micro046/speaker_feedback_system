@@ -67,11 +67,13 @@ def coaching_card(focus, sample=None):
         escape(focus["example"]),
         flags=re.IGNORECASE,
     )
+    keep = f"<p><b>What to keep</b><br>{escape(focus['keep'])}</p>" if focus.get("keep") else ""
     original = "Original sentence" if sample is not None else "Original transcript"
     return f"""
     <div class="tip">
       <div class="tagline"><span>{badge}</span><span>{stamp}</span></div>
       <h2>{escape(focus["headline"])}</h2>
+      {keep}
       <p>{escape(focus["why"])}</p>
       <div class="reading"><small>Try saying it this way</small><blockquote>{line}</blockquote></div>
       <details><summary>{original}</summary><p>{escape(focus["text"])}</p></details>
