@@ -65,3 +65,45 @@ def scan(video, step):
             idx += 1
     finally:
         cap.release()
+
+
+def overlap(a, b):
+    inter = max(0, min(a[2],b[2])-max(a[0],b[0])) * max(0, min(a[3],b[3])-max(a[1],b[1]))
+    return inter / max(1, (a[2]-a[0])*(a[3]-a[1]) + (b[2]-b[0])*(b[3]-b[1]) - inter)
+
+
+def adaptive_segments(video, predictor, duration, step, threshold, max_side, refresh=10.):
+    """Localize each confirmed scene. Never propagate a box across a cut or miss."""
+    from .slide_transition_ssim import detect_bbox_on_frame
+    cuts = [i*step for i in confirmed_cuts(scan(video,step), threshold) if i*step<duration]
+    samples, segments = [], []
+    cap = cv2.VideoCapture(video)
+    try:
+        for start,end in zip([0.]+cuts,cuts+[duration]):
+            active = None
+            # Even a brief scene must have two thumbnail observations.
+            if end-start < 2*step:
+                continue
+            count = max(1, int(np.ceil((end-start)/refresh)))
+            bounds = np.linspace(start,end,count+1).tolist()
+            for a,b in zip(bounds,bounds[1:]):
+                t = (a+b)/2
+                cap.set(cv2.CAP_PROP_POS_MSEC, t*1000)
+                ok, frame = cap.read()
+                box = detect_bbox_on_frame(frame,predictor,max_side) if ok else None
+                rect = [box.x1,box.y1,box.x2,box.y2] if box else None
+                samples.append(dict(t=t,bbox_xyxy=rect,score=box.score if box else None,ssim=None))
+                if rect is None:
+                    active = None
+                    continue
+                h,w = frame.shape[:2]
+                if (box.x2-box.x1)*(box.y2-box.y1) >= .9*w*h:
+                    rect = [0,0,w,h]
+                if active and overlap(active['bbox_xyxy'],rect) >= .6:
+                    active['end_time'] = b
+                    continue
+                active = dict(slide_id=len(segments)+1,start_time=a,end_time=b,bbox_xyxy=rect)
+                segments.append(active)
+    finally:
+        cap.release()
+    return samples,cuts,segments

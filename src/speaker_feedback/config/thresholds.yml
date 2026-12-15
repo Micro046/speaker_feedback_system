@@ -16,6 +16,7 @@ speech:
   intelligibility_segment_len: 10
 
 slides:
+  adaptive: true
   # Frame sampling interval (seconds) for SSIM transitions.
   sample_every_sec: 1.0
   # SSIM threshold to detect slide change.

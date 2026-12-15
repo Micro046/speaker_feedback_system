@@ -1,0 +1,39 @@
+import cv2
+import numpy as np
+from speaker_feedback.slide_analysis import slide_transition_ssim as det
+
+
+def test_sparse_localization_resets_on_miss(monkeypatch,tmp_path):
+    path=str(tmp_path/'test.mp4')
+    w=cv2.VideoWriter(path,cv2.VideoWriter_fourcc(*'mp4v'),8,(64,64))
+    for val in [10,230,40]:
+        for _ in range(24):
+            w.write(np.full((64,64,3),val,np.uint8))
+    w.release()
+    def detect(img,*args):
+        return None if img.mean()>150 else det.SlideBBox(1,1,63,63,.99)
+    monkeypatch.setattr(det,'detect_bbox_on_frame',detect)
+    r=det.detect_transitions_and_segments(path,predictor=object(),adaptive=True)
+    assert len(r['samples'])==3
+    assert [(s['start_time'],s['end_time']) for s in r['segments']]==[(0,3),(6,9)]
+
+
+def test_cached_crop_and_fast_ocr(monkeypatch,tmp_path):
+    from speaker_feedback.slide_analysis import local_ocr
+    from speaker_feedback.slide_analysis.slide_refine_ocr import OCRRefineConfig, SlideOCRRefiner
+    path=str(tmp_path/'static.mp4')
+    w=cv2.VideoWriter(path,cv2.VideoWriter_fourcc(*'mp4v'),8,(64,64))
+    for _ in range(48):
+        w.write(np.full((64,64,3),110,np.uint8))
+    w.release()
+    calls=[]
+    def read(img):
+        calls.append(img.shape)
+        return "a shared introduction", .99
+    monkeypatch.setattr(local_ocr,'recognize',read)
+    refiner=SlideOCRRefiner(None,OCRRefineConfig(adaptive=True))
+    monkeypatch.setattr(refiner,'_rich_analysis',lambda path:dict(description="Test",key_takeaway=""))
+    segments=[dict(start_time=t,end_time=t+2,bbox_xyxy=[0,0,32,32]) for t in [0,4]]
+    result=refiner.refine_segments(path,segments)
+    assert len(result)==2 and calls==[(32,32,3)]
+    assert all(s['ocr_backend']=='rapidocr' and s['ocr_quality']>0 for s in result)

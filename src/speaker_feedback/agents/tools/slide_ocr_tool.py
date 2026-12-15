@@ -70,14 +70,16 @@ def slide_extraction_tool(
     ocr_sample_count: int = 3,
     top_k_ocr_frames: int = 2,
     sharpness_weight: float = 0.15,
+    adaptive: bool = False,
 ):
+    predictor = build_predictor(model_path, config_path, score_thresh=0.95)
     ssim_res = detect_transitions_and_segments(
         video_path=video_path,
         model_path=model_path,
         config_path=config_path,
         sample_every_sec=sample_every_sec,
         ssim_thresh=ssim_thresh,
-        min_segment_sec=min_segment_sec,
+        min_segment_sec=min_segment_sec, predictor=predictor, adaptive=adaptive,
     )
 
     raw_segments = ssim_res["segments"]
@@ -86,8 +88,8 @@ def slide_extraction_tool(
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
 
-    predictor = build_predictor(model_path, config_path, score_thresh=0.95)
     refine_cfg = OCRRefineConfig(
+        adaptive=adaptive,
         ocr_model_id=ocr_model_id,
         similarity_threshold=similarity_threshold,
         min_word_count_for_slide=min_word_count_for_slide,

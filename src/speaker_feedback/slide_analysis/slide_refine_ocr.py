@@ -164,6 +164,7 @@ class OCRRefineConfig:
 
     # Best-frame selection (combine OCR quality + sharpness)
     sharpness_weight: float = 0.15
+    adaptive: bool = False
 
 
 # =========================================================
@@ -173,6 +174,11 @@ class SlideOCRRefiner:
     def __init__(self, predictor, config: Optional[OCRRefineConfig] = None):
         self.predictor = predictor
         self.cfg = config or OCRRefineConfig()
+        if self.cfg.adaptive:
+            self.cfg.desc_prompt = (
+                "In one sentence of at most 25 words, describe the main visible content and layout. "
+                "Do not infer unseen facts or speech. Return [[DESC_START]]sentence[[DESC_END]]."
+            )
 
         self.processor = None
         self.model = None
@@ -360,6 +366,10 @@ class SlideOCRRefiner:
         fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
 
 
+        self._ocr_cache.clear()
+        self._ocr_hash_cache.clear()
+        fast_cache = {}
+        descriptions = {}
         refined: List[Dict[str, Any]] = []
         current: Optional[Dict[str, Any]] = None
 
@@ -386,17 +396,39 @@ class SlideOCRRefiner:
 
             candidates: List[Tuple[float, float, np.ndarray]] = []
             for t in sample_times:
-                crop = self._get_crop_at_time(cap, t, fps)
+                if self.cfg.adaptive and seg.get("bbox_xyxy"):
+                    x,y,right,bottom = seg["bbox_xyxy"]
+                    cap.set(cv2.CAP_PROP_POS_FRAMES, int(t*fps))
+                    ok,frame = cap.read()
+                    crop = frame[y:bottom,x:right].copy() if ok else None
+                else:
+                    crop = self._get_crop_at_time(cap, t, fps)
                 if crop is None or crop.size == 0:
                     continue
                 sharp = self._sharpness_score(crop)
                 candidates.append((sharp, float(t), crop))
 
+            backend = "qwen"
             if candidates:
                 candidates.sort(key=lambda x: x[0], reverse=True)
                 top_k = max(1, int(self.cfg.top_k_ocr_frames))
                 for sharp, t, crop in candidates[:top_k]:
-                    txt = self._strict_ocr_from_crop(crop)
+                    txt = ""
+                    source = "qwen"
+                    if self.cfg.adaptive:
+                        from .local_ocr import recognize
+                        key = self._hash_image(crop)
+                        if key not in fast_cache:
+                            try:
+                                fast_cache[key] = recognize(crop)
+                            except ImportError:
+                                fast_cache[key] = ("", 0)
+                        raw, confidence = fast_cache[key]
+                        if confidence >= .88 and len(tokenize(raw)) >= 3:
+                            txt = ocr_cleanup(raw)
+                            source = "rapidocr"
+                    if not txt:
+                        txt = self._strict_ocr_from_crop(crop)
                     if not txt:
                         continue
                     sc = ocr_quality_score(txt)
@@ -406,8 +438,11 @@ class SlideOCRRefiner:
                         best_score = combined
                         best_time = t
                         best_crop = crop
+                        backend = source
                         best_quality = sc
                         best_sharpness = sharp
+                    if self.cfg.adaptive and len(set(tokenize(txt))) >= 3:
+                        break
 
             if best_crop is None:
                 continue
@@ -418,6 +453,7 @@ class SlideOCRRefiner:
             seg_data.update({
                 "ocr_text": best_text,
                 "ocr_word_count": word_count,
+                "ocr_backend": backend,
                 "ocr_best_time": best_time,
                 "ocr_quality": best_quality,
                 "ocr_sharpness": round(float(best_sharpness), 3),
@@ -441,6 +477,11 @@ class SlideOCRRefiner:
                 w_edit=self.cfg.w_edit,
             )
 
+            # A shared heading alone cannot override a persistent visual change.
+            if self.cfg.adaptive and sim >= self.cfg.similarity_threshold:
+                from .stability import thumbnail, changed
+                if changed(thumbnail(current["best_crop_img"]), thumbnail(best_crop), .90):
+                    sim = 0
             if start <= float(current["end_time"]) and sim >= self.cfg.similarity_threshold:
                 current["end_time"] = seg_data["end_time"]
                 current["duration"] = float(current["end_time"]) - float(current["start_time"])
@@ -449,6 +490,7 @@ class SlideOCRRefiner:
                     current.update({
                         "ocr_text": best_text,
                         "ocr_word_count": word_count,
+                        "ocr_backend": backend,
                         "ocr_best_time": best_time,
                         "ocr_quality": best_quality,
                         "ocr_sharpness": round(float(best_sharpness), 3),
@@ -477,7 +519,7 @@ class SlideOCRRefiner:
             # Save the best image
             best_crop = s.get("best_crop_img")
             if best_crop is not None:
-                img_name = f"slide_{i:03d}.jpg"
+                img_name = ("adaptive_" if self.cfg.adaptive else "") + f"slide_{i:03d}.jpg"
                 img_path = output_dir / img_name
                 try:
                     cv2.imwrite(str(img_path), best_crop)
@@ -492,7 +534,10 @@ class SlideOCRRefiner:
                 # Run Rich Analysis if image exists
                 if s["image_path"]:
                     try:
-                        rich = self._rich_analysis(s["image_path"])
+                        key = self._hash_image(best_crop)
+                        if key not in descriptions:
+                            descriptions[key] = self._rich_analysis(s["image_path"])
+                        rich = descriptions[key]
                         s["description"] = rich["description"]
                         s["key_takeaway"] = rich["key_takeaway"]
                         s["layout"] = rich.get("layout", "")

@@ -491,30 +491,44 @@ def generate_report_pdf_from_video(video_path: str, presenter_start_sec: float |
 
     logs_text = _push_log(log_lines, "Step 1/7: Speech analysis")
     yield logs_text, None
-    speech_result = analyze_speech_tool(
-        video_path=video_path,
-        language=language,
-        whisper_model_size=whisper_model_size,
-        intelligibility_segment_len=speech_cfg["intelligibility_segment_len"],
-        presenter_start_sec=presenter_start_sec,
-    )
+    def speech_stage():
+        return analyze_speech_tool(
+            video_path=video_path,
+            language=language,
+            whisper_model_size=whisper_model_size,
+            intelligibility_segment_len=speech_cfg["intelligibility_segment_len"],
+            presenter_start_sec=presenter_start_sec,
+        )
 
-    logs_text = _push_log(log_lines, "Step 2/7: Slide detection and OCR")
-    yield logs_text, None
-    slide_result = slide_extraction_tool(
-        video_path=video_path,
-        model_path=detectron_model_path,
-        config_path=detectron_config_path,
-        sample_every_sec=slides_cfg["sample_every_sec"],
-        ssim_thresh=slides_cfg["ssim_thresh"],
-        min_segment_sec=slides_cfg["min_segment_sec"],
-        similarity_threshold=slides_cfg["similarity_threshold"],
-        min_word_count_for_slide=slides_cfg["min_word_count_for_slide"],
-        ocr_sample_count=slides_cfg["ocr_sample_count"],
-        top_k_ocr_frames=slides_cfg["top_k_ocr_frames"],
-        sharpness_weight=slides_cfg["sharpness_weight"],
-        ocr_model_id=ocr_model_id,
-    )
+    def slide_stage():
+        return slide_extraction_tool(
+            video_path=video_path,
+            model_path=detectron_model_path,
+            config_path=detectron_config_path,
+            adaptive=slides_cfg.get("adaptive", False),
+            sample_every_sec=slides_cfg["sample_every_sec"],
+            ssim_thresh=slides_cfg["ssim_thresh"],
+            min_segment_sec=slides_cfg["min_segment_sec"],
+            similarity_threshold=slides_cfg["similarity_threshold"],
+            min_word_count_for_slide=slides_cfg["min_word_count_for_slide"],
+            ocr_sample_count=slides_cfg["ocr_sample_count"],
+            top_k_ocr_frames=slides_cfg["top_k_ocr_frames"],
+            sharpness_weight=slides_cfg["sharpness_weight"],
+            ocr_model_id=ocr_model_id,
+        )
+
+    if slides_cfg.get("adaptive",False):
+        from concurrent.futures import ThreadPoolExecutor
+        logs_text = _push_log(log_lines, "Step 2/7: Slide detection and OCR alongside speech")
+        yield logs_text, None
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending = pool.submit(speech_stage)
+            slide_result = slide_stage()
+            speech_result = pending.result()
+    else:
+        speech_result = speech_stage()
+        yield _push_log(log_lines, "Step 2/7: Slide detection and OCR"), None
+        slide_result = slide_stage()
     slide_count = len(slide_result.get("segments", []))
     logs_text = _push_log(log_lines, f"Slide analysis done with {slide_count} slides")
     yield logs_text, None

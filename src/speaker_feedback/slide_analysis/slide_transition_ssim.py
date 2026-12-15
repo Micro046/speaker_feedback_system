@@ -224,6 +224,7 @@ def detect_transitions_and_segments(
     min_segment_sec: float = 2.0,
     predictor: Optional[Any] = None,
     use_full_frame_if_no_predictor: bool = False,
+    adaptive: bool = False,
 ) -> Dict[str, Any]:
     """
     Returns:
@@ -245,6 +246,18 @@ def detect_transitions_and_segments(
     fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
     frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
     duration = (frame_count / fps) if fps > 0 else 0.0
+
+    if adaptive and predictor is not None:
+        from .stability import adaptive_segments
+        cap.release()
+        step = min(.25, sample_every_sec)
+        samples, transitions, segments = adaptive_segments(
+            video_path, predictor, duration, step, ssim_thresh, downscale_max_side)
+        return dict(video=dict(path=video_path, fps=fps, duration=duration),
+                    samples=samples, transitions=transitions, segments=segments,
+                    params=dict(adaptive=True, probe_sec=step, refresh_sec=10,
+                                min_segment_sec=step*2, ssim_thresh=ssim_thresh,
+                                score_thresh=score_thresh, downscale_max_side=downscale_max_side))
 
     t = 0.0
     prev_img: Optional[np.ndarray] = None
