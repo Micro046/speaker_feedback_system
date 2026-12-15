@@ -1,0 +1,12 @@
+# Local transcription, rehearsal PDF and Gradio. Tested with Python 3.11.
+gradio==6.17.3
+imageio-ffmpeg
+moviepy==2.2.1
+numpy==1.26.4
+openai-whisper==20250625
+python-dotenv
+pyyaml
+reportlab
+scipy
+torch==2.2.2
+whisper-timestamped==1.15.9

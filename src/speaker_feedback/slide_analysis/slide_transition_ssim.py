@@ -97,7 +97,9 @@ def _best_bbox_xyxy(frame_bgr: np.ndarray, predictor) -> Optional[Tuple[int, int
     return x1, y1, x2, y2, float(scores[best])
 
 
-def detect_bbox_on_frame(frame_bgr: np.ndarray, predictor, downscale_max_side: int = 960) -> Optional[SlideBBox]:
+def detect_bbox_on_frame(
+    frame_bgr: np.ndarray, predictor, downscale_max_side: int = 960
+) -> Optional[SlideBBox]:
     """
     Runs Detectron2 on a downscaled copy for speed, then maps bbox back to original frame coords.
     """
@@ -157,8 +159,8 @@ def ssim_simple(a: np.ndarray, b: np.ndarray) -> float:
     """
     Lightweight SSIM (global). Good enough for slide-change detection.
     """
-    C1 = (0.01 ** 2)
-    C2 = (0.03 ** 2)
+    C1 = 0.01**2
+    C2 = 0.03**2
 
     mu_a = float(a.mean())
     mu_b = float(b.mean())
@@ -188,19 +190,19 @@ def build_slide_segments(
 
     def finish():
         if start is not None and end - start >= min_segment_sec:
-            segments.append({
-                "slide_id": len(segments) + 1,
-                "start_time": start,
-                "end_time": end,
-                "duration": end - start,
-            })
+            segments.append(
+                {
+                    "slide_id": len(segments) + 1,
+                    "start_time": start,
+                    "end_time": end,
+                    "duration": end - start,
+                }
+            )
 
     for sample in samples:
         t = sample["t"]
         detected = use_full_frame or sample["bbox_xyxy"] is not None
-        if start is not None and (
-            not detected or t in transition_times or t > end + 1e-6
-        ):
+        if start is not None and (not detected or t in transition_times or t > end + 1e-6):
             finish()
             start = None
         if detected:
@@ -233,7 +235,7 @@ def detect_transitions_and_segments(
       segments: [{slide_id,start_time,end_time,duration}]
     """
     video_path = str(Path(video_path).expanduser().resolve())
-    
+
     if predictor is None and model_path and config_path:
         predictor = build_predictor(model_path, config_path, score_thresh=score_thresh)
     elif predictor is None and not use_full_frame_if_no_predictor:
@@ -249,15 +251,27 @@ def detect_transitions_and_segments(
 
     if adaptive and predictor is not None:
         from .stability import adaptive_segments
+
         cap.release()
-        step = min(.25, sample_every_sec)
+        step = min(0.25, sample_every_sec)
         samples, transitions, segments = adaptive_segments(
-            video_path, predictor, duration, step, ssim_thresh, downscale_max_side)
-        return dict(video=dict(path=video_path, fps=fps, duration=duration),
-                    samples=samples, transitions=transitions, segments=segments,
-                    params=dict(adaptive=True, probe_sec=step, refresh_sec=10,
-                                min_segment_sec=step*2, ssim_thresh=ssim_thresh,
-                                score_thresh=score_thresh, downscale_max_side=downscale_max_side))
+            video_path, predictor, duration, step, ssim_thresh, downscale_max_side
+        )
+        return dict(
+            video=dict(path=video_path, fps=fps, duration=duration),
+            samples=samples,
+            transitions=transitions,
+            segments=segments,
+            params=dict(
+                adaptive=True,
+                probe_sec=step,
+                refresh_sec=10,
+                min_segment_sec=step * 2,
+                ssim_thresh=ssim_thresh,
+                score_thresh=score_thresh,
+                downscale_max_side=downscale_max_side,
+            ),
+        )
 
     t = 0.0
     prev_img: Optional[np.ndarray] = None
@@ -306,7 +320,11 @@ def detect_transitions_and_segments(
     cap.release()
 
     segments = build_slide_segments(
-        samples, transitions, duration, sample_every_sec, min_segment_sec,
+        samples,
+        transitions,
+        duration,
+        sample_every_sec,
+        min_segment_sec,
         use_full_frame=predictor is None,
     )
 

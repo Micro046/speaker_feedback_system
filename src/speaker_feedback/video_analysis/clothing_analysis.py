@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import gc
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import cv2
 import numpy as np
@@ -26,7 +26,7 @@ class ClothesCLIP:
         self,
         model_name: str = "openai/clip-vit-base-patch32",
         device: Optional[str] = None,
-        local_files_only: bool = False,   # set True if you already downloaded the model
+        local_files_only: bool = False,  # set True if you already downloaded the model
         prefer_safetensors: bool = True,
         verbose: bool = True,
     ):
@@ -101,7 +101,7 @@ class ClothesCLIP:
                 "smart casual business attire",
                 "casual street clothing",
                 "sportswear or athletic clothing",
-                "distracting or revealing outfit"
+                "distracting or revealing outfit",
             ],
             "top_type": [
                 "suit jacket or blazer",
@@ -109,22 +109,24 @@ class ClothesCLIP:
                 "polo shirt",
                 "t-shirt",
                 "hoodie or sweatshirt",
-                "tank top"
+                "tank top",
             ],
             "pattern": [
                 "solid color clothing",
                 "striped pattern clothing",
                 "plaid or checkered pattern",
-                "graphic print or logo"
+                "graphic print or logo",
             ],
             "color_tone": [
                 "dark colored clothing (black, navy, charcoal)",
                 "light colored clothing (white, beige, light gray)",
-                "bright colorful clothing (red, yellow, green)"
-            ]
+                "bright colorful clothing (red, yellow, green)",
+            ],
         }
 
-    def assess_appearance(self, frames_rgb: List[np.ndarray], *, return_full: bool = True) -> Dict[str, Any]:
+    def assess_appearance(
+        self, frames_rgb: List[np.ndarray], *, return_full: bool = True
+    ) -> Dict[str, Any]:
         if not frames_rgb:
             return {
                 "is_appropriate": None,
@@ -150,11 +152,7 @@ class ClothesCLIP:
             curr_idx += len(prompts)
 
         inputs = self.processor(
-            text=all_labels,
-            images=images,
-            return_tensors="pt",
-            padding=True,
-            truncation=True
+            text=all_labels, images=images, return_tensors="pt", padding=True, truncation=True
         ).to(self.device)
 
         with torch.inference_mode():
@@ -178,7 +176,7 @@ class ClothesCLIP:
             results[name] = {
                 "label": best_label,
                 "confidence": confidence,
-                "probs": {l: float(p) for l, p in zip(self.prompt_groups[name], sub_probs)}
+                "probs": {label: float(p) for label, p in zip(self.prompt_groups[name], sub_probs)},
             }
 
             if confidence > 0.4:
@@ -189,16 +187,15 @@ class ClothesCLIP:
         is_appropriate = True
         recommendation = "Professional appearance."
 
-        bad_styles = [
-            "casual street",
-            "sportswear",
-            "distracting"
-        ]
+        bad_styles = ["casual street", "sportswear", "distracting"]
 
         if any(bad in style_res["label"] for bad in bad_styles):
             is_appropriate = False
             recommendation = f"Detected {style_res['label']}. Consider more formal attire for better professional impact."
-        elif "smart casual" in style_res["label"] and results["top_type"]["label"] == "hoodie or sweatshirt":
+        elif (
+            "smart casual" in style_res["label"]
+            and results["top_type"]["label"] == "hoodie or sweatshirt"
+        ):
             is_appropriate = False
             recommendation = "Smart casual context detected, but hoodies are generally too casual."
 
@@ -211,7 +208,7 @@ class ClothesCLIP:
             "top": results["top_type"]["label"],
             "recommendation": recommendation,
             "confidence": style_res["confidence"],
-            "detailed_results": results
+            "detailed_results": results,
         }
 
 
@@ -236,7 +233,9 @@ def _clamp_box(x1, y1, x2, y2, w, h):
     return x1, y1, x2, y2
 
 
-def torso_crop_from_face_bbox(frame_bgr: np.ndarray, face_bbox: List[int], cfg: ClothingConfig) -> np.ndarray:
+def torso_crop_from_face_bbox(
+    frame_bgr: np.ndarray, face_bbox: List[int], cfg: ClothingConfig
+) -> np.ndarray:
     h, w = frame_bgr.shape[:2]
     x1, y1, x2, y2 = face_bbox
     fw = max(1, x2 - x1)
@@ -302,12 +301,14 @@ def pick_best_frames_per_slide(
         candidates.sort(reverse=True, key=lambda x: (x[0], x[1]))
 
         for _, conf, idx, bbox in candidates[: cfg.frames_per_slide_max]:
-            picked.append({
-                "slide_id": int(slide_id),
-                "frame_idx": int(idx),
-                "face_conf": float(conf),
-                "bbox": bbox,
-            })
+            picked.append(
+                {
+                    "slide_id": int(slide_id),
+                    "frame_idx": int(idx),
+                    "face_conf": float(conf),
+                    "bbox": bbox,
+                }
+            )
 
     picked.sort(key=lambda r: (r["slide_id"], -r["face_conf"]))
     if len(picked) > cfg.max_total_frames:
@@ -391,7 +392,9 @@ def analyze_clothing(
     per_slide = {
         str(sid): {
             "frames_used": len(per_slide_frames_rgb[sid]),
-            "best_face_conf": max([m["face_conf"] for m in per_slide_meta.get(sid, [])], default=0.0),
+            "best_face_conf": max(
+                [m["face_conf"] for m in per_slide_meta.get(sid, [])], default=0.0
+            ),
         }
         for sid in per_slide_frames_rgb.keys()
     }
@@ -410,5 +413,5 @@ def analyze_clothing(
         "per_slide": per_slide,
         "debug": {
             "picked_frames": picked[:50],
-        }
+        },
     }

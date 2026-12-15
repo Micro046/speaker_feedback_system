@@ -23,10 +23,12 @@ logger = logging.getLogger(__name__)
 # =========================================================
 _WORD_RE = re.compile(r"[a-z0-9]+")
 
+
 def normalize_text(s: str) -> str:
     s = (s or "").strip().lower()
     s = re.sub(r"\s+", " ", s)
     return s
+
 
 def tokenize(s: str) -> List[str]:
     return _WORD_RE.findall(normalize_text(s))
@@ -43,6 +45,7 @@ def jaccard_tokens(a: List[str], b: List[str]) -> float:
         return 0.0
     return len(A & B) / len(A | B)
 
+
 def edit_sim_prefix(a: str, b: str, n: int = 200) -> float:
     a = normalize_text(a)[:n]
     b = normalize_text(b)[:n]
@@ -51,6 +54,7 @@ def edit_sim_prefix(a: str, b: str, n: int = 200) -> float:
     if not a or not b:
         return 0.0
     return float(SequenceMatcher(None, a, b).ratio())
+
 
 def combined_similarity(
     text_a: str,
@@ -86,6 +90,7 @@ def dedupe_lines(text: str, max_repeat: int = 2) -> str:
             out.append(ln)
     return "\n".join(out)
 
+
 def clamp_repeated_ngrams(text: str, n: int = 3, max_repeat: int = 3) -> str:
     toks = tokenize(text)
     if len(toks) < n * 2:
@@ -95,7 +100,7 @@ def clamp_repeated_ngrams(text: str, n: int = 3, max_repeat: int = 3) -> str:
     out = []
     i = 0
     while i < len(toks):
-        gram = tuple(toks[i:i+n])
+        gram = tuple(toks[i : i + n])
         if len(gram) < n:
             out.extend(toks[i:])
             break
@@ -107,6 +112,7 @@ def clamp_repeated_ngrams(text: str, n: int = 3, max_repeat: int = 3) -> str:
 
     return " ".join(out)
 
+
 def ocr_cleanup(text: str) -> str:
     if not text:
         return ""
@@ -115,6 +121,7 @@ def ocr_cleanup(text: str) -> str:
     text = dedupe_lines(text, max_repeat=2)
     text = clamp_repeated_ngrams(text, n=3, max_repeat=3)
     return normalize_text(text)
+
 
 def ocr_quality_score(text: str) -> float:
     toks = tokenize(text)
@@ -223,7 +230,11 @@ class SlideOCRRefiner:
 
     # ---------------- OCR helpers ----------------
     def _crop_slide_region(self, frame_bgr: np.ndarray) -> Optional[np.ndarray]:
-        from speaker_feedback.slide_analysis.slide_transition_ssim import detect_bbox_on_frame, crop_slide
+        from speaker_feedback.slide_analysis.slide_transition_ssim import (
+            detect_bbox_on_frame,
+            crop_slide,
+        )
+
         bbox = detect_bbox_on_frame(frame_bgr, self.predictor, downscale_max_side=960)
         if bbox is None:
             return None
@@ -234,18 +245,19 @@ class SlideOCRRefiner:
         self._load_ocr_model()
         pil = Image.fromarray(cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2RGB))
 
-        conversation = [{
-            "role": "user",
-            "content": [{"type": "image"}, {"type": "text", "text": prompt}]
-        }]
+        conversation = [
+            {"role": "user", "content": [{"type": "image"}, {"type": "text", "text": prompt}]}
+        ]
 
         prompt_text = self.processor.apply_chat_template(conversation, add_generation_prompt=True)
-        inputs = self.processor(text=[prompt_text], images=[pil], padding=True, return_tensors="pt").to(self.cfg.device)
+        inputs = self.processor(
+            text=[prompt_text], images=[pil], padding=True, return_tensors="pt"
+        ).to(self.cfg.device)
 
         with torch.inference_mode():
             output_ids = self.model.generate(**inputs, max_new_tokens=512)
 
-        gen = [out[len(inp):] for inp, out in zip(inputs.input_ids, output_ids)]
+        gen = [out[len(inp) :] for inp, out in zip(inputs.input_ids, output_ids)]
         return self.processor.batch_decode(gen, skip_special_tokens=True)[0]
 
     def _hash_image(self, crop_bgr: np.ndarray) -> str:
@@ -255,7 +267,9 @@ class SlideOCRRefiner:
         h.update(str(crop_bgr.dtype).encode("utf-8"))
         return h.hexdigest()
 
-    def _get_crop_at_time(self, cap: cv2.VideoCapture, t: float, fps: float) -> Optional[np.ndarray]:
+    def _get_crop_at_time(
+        self, cap: cv2.VideoCapture, t: float, fps: float
+    ) -> Optional[np.ndarray]:
         key = int(round(t * 1000))
         if key in self._ocr_cache:
             val = self._ocr_cache[key]
@@ -287,7 +301,8 @@ class SlideOCRRefiner:
         if re.match(
             r"^(?:no[ _]slide\b|(?:the )?(?:image|video|frame|scene) (?:shows|depicts|features)\b|"
             r"(?:a |the )(?:woman|man|person|speaker) (?:stands|is standing|is shown)\b)",
-            text, re.IGNORECASE,
+            text,
+            re.IGNORECASE,
         ):
             text = ""
         self._ocr_hash_cache[key] = text
@@ -320,28 +335,35 @@ class SlideOCRRefiner:
         """Phase 2: Rich description + layout for final slides."""
         if not Path(image_path).exists():
             return {"description": "", "key_takeaway": "", "layout": ""}
-            
+
         frame = cv2.imread(image_path)
         if frame is None:
             return {"description": "", "key_takeaway": "", "layout": ""}
-            
+
         self._load_ocr_model()
         # image_path is already cropped, so use directly
         pil = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
-         
-        conversation = [{
-            "role": "user",
-            "content": [{"type": "image"}, {"type": "text", "text": self.cfg.desc_prompt}]
-        }]
-        
+
+        conversation = [
+            {
+                "role": "user",
+                "content": [{"type": "image"}, {"type": "text", "text": self.cfg.desc_prompt}],
+            }
+        ]
+
         prompt_text = self.processor.apply_chat_template(conversation, add_generation_prompt=True)
-        inputs = self.processor(text=[prompt_text], images=[pil], padding=True, return_tensors="pt").to(self.cfg.device)
-        
+        inputs = self.processor(
+            text=[prompt_text], images=[pil], padding=True, return_tensors="pt"
+        ).to(self.cfg.device)
+
         with torch.inference_mode():
             output_ids = self.model.generate(**inputs, max_new_tokens=512)
-            
-        raw_output = self.processor.batch_decode([out[len(inp):] for inp, out in zip(inputs.input_ids, output_ids)], skip_special_tokens=True)[0]
-        
+
+        raw_output = self.processor.batch_decode(
+            [out[len(inp) :] for inp, out in zip(inputs.input_ids, output_ids)],
+            skip_special_tokens=True,
+        )[0]
+
         desc = self._parse_tag(raw_output, "DESC")
         take = self._parse_tag(raw_output, "TAKEAWAY")
         layout = self._parse_tag(raw_output, "LAYOUT")
@@ -353,9 +375,10 @@ class SlideOCRRefiner:
             layout = self._strip_tag_markers(raw_output)
         return {"description": desc, "key_takeaway": take, "layout": layout}
 
-
     # ---------------- main refinement ----------------
-    def refine_segments(self, video_path: str, ssim_segments: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def refine_segments(
+        self, video_path: str, ssim_segments: List[Dict[str, Any]]
+    ) -> List[Dict[str, Any]]:
         if not ssim_segments:
             return []
 
@@ -364,7 +387,6 @@ class SlideOCRRefiner:
             raise RuntimeError(f"Failed to open video: {video_path}")
 
         fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
-
 
         self._ocr_cache.clear()
         self._ocr_hash_cache.clear()
@@ -397,10 +419,10 @@ class SlideOCRRefiner:
             candidates: List[Tuple[float, float, np.ndarray]] = []
             for t in sample_times:
                 if self.cfg.adaptive and seg.get("bbox_xyxy"):
-                    x,y,right,bottom = seg["bbox_xyxy"]
-                    cap.set(cv2.CAP_PROP_POS_FRAMES, int(t*fps))
-                    ok,frame = cap.read()
-                    crop = frame[y:bottom,x:right].copy() if ok else None
+                    x, y, right, bottom = seg["bbox_xyxy"]
+                    cap.set(cv2.CAP_PROP_POS_FRAMES, int(t * fps))
+                    ok, frame = cap.read()
+                    crop = frame[y:bottom, x:right].copy() if ok else None
                 else:
                     crop = self._get_crop_at_time(cap, t, fps)
                 if crop is None or crop.size == 0:
@@ -418,6 +440,7 @@ class SlideOCRRefiner:
                     partial = ""
                     if self.cfg.adaptive:
                         from .local_ocr import recognize
+
                         key = self._hash_image(crop)
                         if key not in fast_cache:
                             try:
@@ -425,7 +448,7 @@ class SlideOCRRefiner:
                             except ImportError:
                                 fast_cache[key] = ("", 0)
                         raw, confidence = fast_cache[key]
-                        if confidence >= .88 and len(tokenize(raw)) >= 3:
+                        if confidence >= 0.88 and len(tokenize(raw)) >= 3:
                             if re.search(r"[A-Za-z]{18,}", raw):
                                 # A fused token warrants a second read. If that read is
                                 # empty, salvage independent words from the first one.
@@ -460,19 +483,21 @@ class SlideOCRRefiner:
             word_count = len(tokenize(best_text))
 
             seg_data = dict(seg)
-            seg_data.update({
-                "ocr_text": best_text,
-                "ocr_word_count": word_count,
-                "ocr_backend": backend,
-                "ocr_best_time": best_time,
-                "ocr_quality": best_quality,
-                "ocr_sharpness": round(float(best_sharpness), 3),
-                "best_crop_img": best_crop,
-                # Placeholders for Phase 2
-                "description": "",
-                "key_takeaway": "",
-                "layout": ""
-            })
+            seg_data.update(
+                {
+                    "ocr_text": best_text,
+                    "ocr_word_count": word_count,
+                    "ocr_backend": backend,
+                    "ocr_best_time": best_time,
+                    "ocr_quality": best_quality,
+                    "ocr_sharpness": round(float(best_sharpness), 3),
+                    "best_crop_img": best_crop,
+                    # Placeholders for Phase 2
+                    "description": "",
+                    "key_takeaway": "",
+                    "layout": "",
+                }
+            )
 
             if current is None:
                 current = seg_data
@@ -490,22 +515,25 @@ class SlideOCRRefiner:
             # A shared heading alone cannot override a persistent visual change.
             if self.cfg.adaptive and sim >= self.cfg.similarity_threshold:
                 from .stability import thumbnail, changed
-                if changed(thumbnail(current["best_crop_img"]), thumbnail(best_crop), .90):
+
+                if changed(thumbnail(current["best_crop_img"]), thumbnail(best_crop), 0.90):
                     sim = 0
             if start <= float(current["end_time"]) and sim >= self.cfg.similarity_threshold:
                 current["end_time"] = seg_data["end_time"]
                 current["duration"] = float(current["end_time"]) - float(current["start_time"])
 
                 if len(best_text) > len(current.get("ocr_text", "")):
-                    current.update({
-                        "ocr_text": best_text,
-                        "ocr_word_count": word_count,
-                        "ocr_backend": backend,
-                        "ocr_best_time": best_time,
-                        "ocr_quality": best_quality,
-                        "ocr_sharpness": round(float(best_sharpness), 3),
-                        "best_crop_img": best_crop,
-                    })
+                    current.update(
+                        {
+                            "ocr_text": best_text,
+                            "ocr_word_count": word_count,
+                            "ocr_backend": backend,
+                            "ocr_best_time": best_time,
+                            "ocr_quality": best_quality,
+                            "ocr_sharpness": round(float(best_sharpness), 3),
+                            "best_crop_img": best_crop,
+                        }
+                    )
 
             else:
                 refined.append(current)
@@ -525,7 +553,7 @@ class SlideOCRRefiner:
         logger.info("Starting Phase 2: Rich Analysis of %d unique slides", len(refined))
         for i, s in enumerate(refined, start=1):
             s["slide_id"] = i
-            
+
             # Save the best image
             best_crop = s.get("best_crop_img")
             if best_crop is not None:
@@ -537,7 +565,7 @@ class SlideOCRRefiner:
                 except Exception as e:
                     logger.error("Failed to save slide image %s: %s", img_path, e)
                     s["image_path"] = None
-                
+
                 # Cleanup heavy array
                 del s["best_crop_img"]
 
@@ -555,6 +583,6 @@ class SlideOCRRefiner:
                     except Exception as e:
                         logger.error("Rich analysis failed for slide %d: %s", i, e)
             else:
-                 s["image_path"] = None
+                s["image_path"] = None
 
         return refined

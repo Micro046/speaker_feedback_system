@@ -1,0 +1,90 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+body {
+  background:
+    radial-gradient(900px 300px at 15% 0%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0)),
+    radial-gradient(800px 280px at 85% 10%, rgba(205, 231, 244, 0.6), rgba(255, 255, 255, 0)),
+    linear-gradient(135deg, #f7f5f0 0%, #e6eef5 100%);
+}
+.gradio-container {
+  background: transparent;
+  font-family: "Space Grotesk", system-ui, -apple-system, sans-serif;
+}
+.prism-hero {
+  padding: 24px 26px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(239, 246, 250, 0.92));
+  border: 1px solid rgba(34, 62, 81, 0.08);
+  box-shadow: 0 12px 30px rgba(36, 60, 78, 0.12);
+}
+.prism-title {
+  font-family: "Fraunces", "Times New Roman", serif;
+  font-size: 30px;
+  margin: 0 0 6px 0;
+  color: #1b2b38;
+}
+.prism-subtitle {
+  margin: 0;
+  color: #3c5466;
+  font-size: 15px;
+}
+.prism-badges {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.prism-badge {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #122631;
+  color: #f3f7fa;
+  font-size: 12px;
+  letter-spacing: 0.3px;
+}
+.prism-grid {
+  margin-top: 18px;
+  gap: 14px;
+}
+.prism-panel {
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 16px;
+  border: 1px solid rgba(25, 40, 56, 0.08);
+  padding: 16px;
+  box-shadow: 0 8px 18px rgba(28, 45, 59, 0.08);
+}
+.prism-side h3 {
+  margin-top: 0;
+}
+.prism-step {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f4f8fb;
+  border: 1px dashed rgba(38, 64, 82, 0.18);
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+.prism-upload {
+  border-radius: 14px;
+}
+.prism-primary button {
+  background: linear-gradient(135deg, #1b2b38, #33506a);
+  border: none;
+  color: #f8fbff;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 10px 18px;
+  box-shadow: 0 10px 20px rgba(29, 48, 64, 0.24);
+}
+.prism-primary button:hover {
+  filter: brightness(1.05);
+}
+.prism-log textarea {
+  font-size: 12px;
+  background: #0f1d27;
+  color: #e5f1f7;
+}
+.prism-pdf iframe {
+  border-radius: 16px;
+  border: 1px solid rgba(20, 40, 55, 0.1);
+}

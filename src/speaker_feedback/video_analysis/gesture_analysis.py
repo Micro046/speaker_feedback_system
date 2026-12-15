@@ -33,13 +33,13 @@ class Gestures:
     """
 
     joints_to_triplets = {
-        8: [8, 6, 5],    # right elbow
-        7: [7, 5, 0],    # left elbow
-        6: [6, 5, 0],    # right shoulder
-        5: [5, 0, 6],    # left shoulder
+        8: [8, 6, 5],  # right elbow
+        7: [7, 5, 0],  # left elbow
+        6: [6, 5, 0],  # right shoulder
+        5: [5, 0, 6],  # left shoulder
         10: [10, 8, 6],  # right wrist
-        9: [9, 7, 5],    # left wrist
-        0: [0, 5, 6],    # head/neck-ish
+        9: [9, 7, 5],  # left wrist
+        0: [0, 5, 6],  # head/neck-ish
     }
 
     joint_names = {
@@ -67,7 +67,9 @@ class Gestures:
         logger.info("Loading YOLO pose model from %s", model_path)
         self.model = YOLO(model_path)
 
-        self.joint_angles_per_frame: Dict[int, List[Optional[float]]] = {j: [] for j in self.joints_to_triplets.keys()}
+        self.joint_angles_per_frame: Dict[int, List[Optional[float]]] = {
+            j: [] for j in self.joints_to_triplets.keys()
+        }
         self.frame_pose_ok: List[bool] = []
         self._movement_score_by_joint: Dict[int, float] = {}
 
@@ -104,7 +106,7 @@ class Gestures:
         Runs pose detection and computes semantic body language states.
         """
         self.frame_pose_ok = []
-        
+
         # State counters
         states = {
             "arms_crossed": 0,
@@ -112,15 +114,15 @@ class Gestures:
             "hand_to_face": 0,
             "hands_behind_back": 0,
             "open_palms": 0,
-            "total_valid": 0
+            "total_valid": 0,
         }
-        self.frame_states_per_frame = [] # List of list of strings
-        
+        self.frame_states_per_frame = []  # List of list of strings
+
         for frame_bgr in frames_bgr:
             try:
                 rgb = self._preprocess_frame(frame_bgr, resize_wh)
                 preds = self.model.predict(rgb, conf=self.conf, verbose=False)
-                
+
                 if not preds or preds[0].keypoints is None or preds[0].keypoints.xy is None:
                     self.frame_pose_ok.append(False)
                     self.frame_states_per_frame.append([])
@@ -147,82 +149,108 @@ class Gestures:
 
                 kps = kps_all[best_idx].cpu().numpy()
                 confs = confs_all[best_idx].cpu().numpy()
-                
+
                 # Indices: 0:Nose, 5:LShoulder, 6:RShoulder, 7:LElbow, 8:RElbow, 9:LWrist, 10:RWrist, 11:LHip, 12:RHip
                 # Check visibility
-                needed = [0, 5, 6, 9, 10] # Min needed for most
+                needed = [0, 5, 6, 9, 10]  # Min needed for most
                 if any(confs[i] < self.kp_conf for i in needed):
                     self.frame_pose_ok.append(False)
                     self.frame_states_per_frame.append([])
                     continue
-                
+
                 self.frame_pose_ok.append(True)
                 states["total_valid"] += 1
-                
+
                 # Coords
                 nose = kps[0]
                 ls, rs = kps[5], kps[6]
                 lw, rw = kps[9], kps[10]
                 lh, rh = kps[11], kps[12] if len(kps) > 12 else (None, None)
-                
+
                 # 1. Hand to Face (Wrists near Nose)
                 # Normalize dist by shoulder width
                 shoulder_width = np.linalg.norm(ls - rs) + 1e-6
                 dist_lw_nose = np.linalg.norm(lw - nose) / shoulder_width
                 dist_rw_nose = np.linalg.norm(rw - nose) / shoulder_width
-                
-                if dist_lw_nose < self.heuristics.hand_to_face_ratio or dist_rw_nose < self.heuristics.hand_to_face_ratio:
+
+                if (
+                    dist_lw_nose < self.heuristics.hand_to_face_ratio
+                    or dist_rw_nose < self.heuristics.hand_to_face_ratio
+                ):
                     states["hand_to_face"] += 1
                     # TODO: Add timestamp to events if needed (passed in meta?)
-                    
+
                 # 2. Arms Crossed (Wrists close to opposite elbows/shoulders or close to each other near chest)
                 # Simplification: wrists close together + wrists between shoulders vertically
-                chest_y = (ls[1] + rs[1]) / 2.0 + (shoulder_width * self.heuristics.arms_crossed_chest_y_ratio)
-                if lw[1] > ls[1] and rw[1] > rs[1]: # Below shoulders
+                chest_y = (ls[1] + rs[1]) / 2.0 + (
+                    shoulder_width * self.heuristics.arms_crossed_chest_y_ratio
+                )
+                if lw[1] > ls[1] and rw[1] > rs[1]:  # Below shoulders
                     wrist_dist = np.linalg.norm(lw - rw) / shoulder_width
-                    if wrist_dist < self.heuristics.arms_crossed_wrist_ratio and abs(lw[1] - chest_y) < shoulder_width * 0.5:
+                    if (
+                        wrist_dist < self.heuristics.arms_crossed_wrist_ratio
+                        and abs(lw[1] - chest_y) < shoulder_width * 0.5
+                    ):
                         states["arms_crossed"] += 1
-                        
+
                 # 3. Hands in Pockets / Hidden (Wrists below hips)
                 if lh is not None and rh is not None:
-                     # Check conf for hips
-                     if confs[11] > self.kp_conf and confs[12] > self.kp_conf:
+                    # Check conf for hips
+                    if confs[11] > self.kp_conf and confs[12] > self.kp_conf:
                         if lw[1] > lh[1] and rw[1] > rh[1]:
-                             states["hands_in_pockets"] += 1
-                             
+                            states["hands_in_pockets"] += 1
+
                 # 4. Open Palms (Wrists wide apart + above hips/near chest)
                 wrist_spread = np.linalg.norm(lw - rw) / shoulder_width
-                if lh is not None and rh is not None and confs[11] > self.kp_conf and confs[12] > self.kp_conf:
+                if (
+                    lh is not None
+                    and rh is not None
+                    and confs[11] > self.kp_conf
+                    and confs[12] > self.kp_conf
+                ):
                     hip_y = max(lh[1], rh[1])
                     wrists_above_hips = lw[1] < hip_y and rw[1] < hip_y
                 else:
                     shoulder_y = max(ls[1], rs[1])
-                    wrists_above_hips = lw[1] < (shoulder_y + shoulder_width * 0.8) and rw[1] < (shoulder_y + shoulder_width * 0.8)
+                    wrists_above_hips = lw[1] < (shoulder_y + shoulder_width * 0.8) and rw[1] < (
+                        shoulder_y + shoulder_width * 0.8
+                    )
 
                 if wrist_spread > self.heuristics.open_palms_ratio and wrists_above_hips:
                     states["open_palms"] += 1
-                
+
                 # Store per-frame state for event generation (handled by caller currently or we can return it)
                 # Let's return a list of explicit states for this frame
                 frame_states = []
-                if dist_lw_nose < self.heuristics.hand_to_face_ratio or dist_rw_nose < self.heuristics.hand_to_face_ratio:
+                if (
+                    dist_lw_nose < self.heuristics.hand_to_face_ratio
+                    or dist_rw_nose < self.heuristics.hand_to_face_ratio
+                ):
                     frame_states.append("Hand to Face")
                 if lw[1] > ls[1] and rw[1] > rs[1]:
                     wrist_dist = np.linalg.norm(lw - rw) / shoulder_width
-                    if wrist_dist < self.heuristics.arms_crossed_wrist_ratio and abs(lw[1] - chest_y) < shoulder_width * 0.5:
+                    if (
+                        wrist_dist < self.heuristics.arms_crossed_wrist_ratio
+                        and abs(lw[1] - chest_y) < shoulder_width * 0.5
+                    ):
                         frame_states.append("Arms Crossed")
-                if lh is not None and rh is not None and confs[11] > self.kp_conf and confs[12] > self.kp_conf:
+                if (
+                    lh is not None
+                    and rh is not None
+                    and confs[11] > self.kp_conf
+                    and confs[12] > self.kp_conf
+                ):
                     if lw[1] > lh[1] and rw[1] > rh[1]:
                         frame_states.append("Hands in Pockets")
                 if wrist_spread > self.heuristics.open_palms_ratio and wrists_above_hips:
                     frame_states.append("Open Palms")
-                
+
                 self.frame_states_per_frame.append(frame_states)
 
-            except Exception as e:
+            except Exception:
                 self.frame_pose_ok.append(False)
                 self.frame_states_per_frame.append([])
-        
+
         # Calculate percentages
         total = max(states["total_valid"], 1)
         return {
@@ -231,30 +259,30 @@ class Gestures:
             "hand_to_face_pct": round((states["hand_to_face"] / total) * 100, 1),
             "open_palms_pct": round((states["open_palms"] / total) * 100, 1),
             "pose_coverage_pct": round((states["total_valid"] / max(len(frames_bgr), 1)) * 100, 1),
-            "frame_states": self.frame_states_per_frame
+            "frame_states": self.frame_states_per_frame,
         }
 
     def get_result(self, stats: Dict[str, Any]):
         recs = []
-        
+
         if stats["pose_coverage_pct"] < 20:
             recs.append("Ensure your upper body and hands are visible.")
-        
+
         if stats["arms_crossed_pct"] > 30:
             recs.append("Frequent arm crossing detected. Try to keep an open posture.")
-            
+
         if stats["hand_to_face_pct"] > 20:
-             recs.append("Frequent face touching. This can signal nervousness.")
-             
+            recs.append("Frequent face touching. This can signal nervousness.")
+
         if stats["hands_in_pockets_pct"] > 40:
-             recs.append("Hands often low/hidden. Use gestures to emphasize points.")
-             
+            recs.append("Hands often low/hidden. Use gestures to emphasize points.")
+
         if stats["open_palms_pct"] > 30:
-             recs.append("Good use of open, expansive gestures.")
-             
+            recs.append("Good use of open, expansive gestures.")
+
         if not recs:
             recs.append("Body language looks neutral.")
-            
+
         return stats, recs
 
 
@@ -297,12 +325,14 @@ def _event_intervals(
                     i += 1
                 length = i - start
                 if length >= min_frames:
-                    events.append({
-                        "event": state,
-                        "start_time": round(float(frame_times[start]), 2),
-                        "end_time": round(float(frame_times[i - 1]), 2),
-                        "frames": int(length),
-                    })
+                    events.append(
+                        {
+                            "event": state,
+                            "start_time": round(float(frame_times[start]), 2),
+                            "end_time": round(float(frame_times[i - 1]), 2),
+                            "frames": int(length),
+                        }
+                    )
             else:
                 i += 1
 
@@ -338,7 +368,9 @@ def _sample_frames_for_slide(
     return picked[:max_total_frames]
 
 
-def _read_frames_with_meta(cap: cv2.VideoCapture, frame_indices: List[int]) -> List[Tuple[int, np.ndarray]]:
+def _read_frames_with_meta(
+    cap: cv2.VideoCapture, frame_indices: List[int]
+) -> List[Tuple[int, np.ndarray]]:
     out: List[Tuple[int, np.ndarray]] = []
     for idx in frame_indices:
         cap.set(cv2.CAP_PROP_POS_FRAMES, int(idx))
@@ -366,10 +398,19 @@ def analyze_gestures_from_video(
     )
     if not picked:
         return {
-            "overall": {"joint_statistics": {}, "recommendations": {}, "frames_processed": 0, "pose_coverage": 0.0},
+            "overall": {
+                "joint_statistics": {},
+                "recommendations": {},
+                "frames_processed": 0,
+                "pose_coverage": 0.0,
+            },
             "slide_summaries": {},
             "issues": {},
-            "meta": {"frames_used": 0, "slides_covered": 0, "frames_per_slide_max": cfg.frames_per_slide_max},
+            "meta": {
+                "frames_used": 0,
+                "slides_covered": 0,
+                "frames_per_slide_max": cfg.frames_per_slide_max,
+            },
         }
 
     cap = cv2.VideoCapture(video_path)
@@ -424,14 +465,16 @@ def analyze_gestures_from_video(
 
         # evidence frames: choose frames where pose_ok=True
         evidence_frames = []
-        
+
         for i, ((frame_idx, _), ok) in enumerate(zip(pairs, gesture_detector.frame_pose_ok)):
             t_sec = float(frame_idx) / float(fps)
             if ok:
-                evidence_frames.append({
-                    "frame_idx": int(frame_idx),
-                    "t_sec": t_sec,
-                })
+                evidence_frames.append(
+                    {
+                        "frame_idx": int(frame_idx),
+                        "t_sec": t_sec,
+                    }
+                )
 
         evidence_frames = evidence_frames[: cfg.top_evidence_frames]
         events_list = _event_intervals(

@@ -4,7 +4,10 @@ import gc
 import torch
 from typing import Any, Dict, List, Optional
 
-from speaker_feedback.video_analysis.frame_sampling_face_cache import build_face_cache, FaceCacheConfig
+from speaker_feedback.video_analysis.frame_sampling_face_cache import (
+    build_face_cache,
+    FaceCacheConfig,
+)
 
 
 def build_face_cache_tool(
@@ -14,7 +17,7 @@ def build_face_cache_tool(
     per_slide_frames: int = 12,
     batch_size: int = 24,
 ) -> Dict[str, Any]:
-    
+
     cfg = FaceCacheConfig(
         per_slide_frames=per_slide_frames,
         batch_size=batch_size,

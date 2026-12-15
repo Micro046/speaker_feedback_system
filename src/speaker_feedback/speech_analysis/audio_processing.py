@@ -1,29 +1,21 @@
-# ============================
-# FILE: speech_analysis/audio_processing.py
-# UPDATES: segments_raw, improved speech rate, improved filler counting, noise summary
-# ============================
+"""Extract speech, timestamped words and delivery measurements from recordings."""
 
 from __future__ import annotations
 
+import atexit
+import logging
 import os
+import re
+import shutil
 import string
 import tempfile
-import shutil
-import logging
-import atexit
 from pathlib import Path
 from typing import Dict, List
 
-from moviepy import VideoFileClip
-import whisper_timestamped
-import nltk
-import wave
-import librosa
-import noisereduce as nr
-import scipy.io.wavfile as wavf
 import numpy as np
-from nltk.tokenize import TreebankWordTokenizer
-from pystoi import stoi  # NOTE: kept, but intelligibility will be revisited later
+import scipy.io.wavfile as wavf
+import whisper_timestamped
+from moviepy import VideoFileClip
 
 # =========================================================
 # Model cache (project-local, agent-safe)
@@ -39,15 +31,16 @@ os.environ.setdefault("XDG_CACHE_HOME", str(MODEL_CACHE))
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-import re
 
 _WORD_RE = re.compile(r"[A-Za-z]")
+
 
 def normalize_token(t: str) -> str:
     t = (t or "").lower().strip()
     t = t.replace("’", "'")
     t = t.strip(string.punctuation)
     return t
+
 
 def is_countable_word(t: str) -> bool:
     t = normalize_token(t)
@@ -59,58 +52,24 @@ def is_countable_word(t: str) -> bool:
         return False
     return True
 
-def ensure_ffmpeg_on_path() -> None:
-    import shutil
-    from pathlib import Path
 
-    if shutil.which("ffmpeg"):
-        return
+def read_whisper_audio(path: str | Path) -> np.ndarray:
+    """Read the 16 kHz mono PCM already decoded by MoviePy without a second FFmpeg process."""
+    rate, samples = wavf.read(path)
+    if rate != 16000 or samples.ndim != 1 or samples.dtype != np.int16:
+        raise ValueError("Expected 16 kHz mono signed 16-bit PCM from MoviePy")
+    return samples.astype(np.float32) / 32768.0
 
-    try:
-        import imageio_ffmpeg
-        import shutil as _shutil
 
-        ffmpeg_exe = Path(imageio_ffmpeg.get_ffmpeg_exe())
-        ffmpeg_dir = ffmpeg_exe.parent
-
-        # Whisper expects ffmpeg.exe on PATH (Windows).
-        # On Linux/Mac, ffmpeg_exe is already an executable; no copy needed,
-        # but this doesn't hurt if it exists.
-        target = ffmpeg_dir / "ffmpeg.exe"
-        if not target.exists() and ffmpeg_exe.exists():
-            try:
-                _shutil.copyfile(ffmpeg_exe, target)
-            except Exception:
-                pass
-
-        os.environ["PATH"] = str(ffmpeg_dir) + os.pathsep + os.environ.get("PATH", "")
-
-        if shutil.which("ffmpeg") is None:
-            raise RuntimeError(f"ffmpeg still not found after adding {ffmpeg_dir}")
-
-        logger.info("ffmpeg available at: %s", shutil.which("ffmpeg"))
-
-    except Exception as e:
-        raise RuntimeError(
-            "ffmpeg not found. Install system ffmpeg or `uv pip install imageio-ffmpeg`."
-        ) from e
-
-# =========================================================
-# NLTK (download once)
-# =========================================================
-try:
-    nltk.data.find("tokenizers/punkt")
-except LookupError:
-    nltk.download("punkt", quiet=True)
-
-# =========================================================
 # Temp directory cleanup (important for notebooks)
 # =========================================================
 _TEMP_DIRS: List[str] = []
 
+
 def _cleanup_temp_dirs():
     for d in _TEMP_DIRS:
         shutil.rmtree(d, ignore_errors=True)
+
 
 atexit.register(_cleanup_temp_dirs)
 
@@ -119,11 +78,13 @@ atexit.register(_cleanup_temp_dirs)
 # =========================================================
 _WHISPER_MODELS: Dict[str, object] = {}
 
+
 def get_whisper_model(model_size: str):
     if model_size not in _WHISPER_MODELS:
         logger.info("Loading Whisper model: %s", model_size)
         _WHISPER_MODELS[model_size] = whisper_timestamped.load_model(model_size)
     return _WHISPER_MODELS[model_size]
+
 
 # =========================================================
 # Automatic Speech Recognition
@@ -136,16 +97,16 @@ class AutomaticSpeechRecognition:
         audio_path = Path(self.temp_dir) / (Path(video_path).stem + ".wav")
 
         try:
-            clip = VideoFileClip(video_path)
-            clip.audio.write_audiofile(
-                audio_path,
-                codec="pcm_s16le",
-                fps=16000,
-                nbytes=2,
-                ffmpeg_params=["-ac", "1"],
-                logger=None,
-            )
-            self.duration = clip.duration
+            with VideoFileClip(video_path) as clip:
+                clip.audio.write_audiofile(
+                    audio_path,
+                    codec="pcm_s16le",
+                    fps=16000,
+                    nbytes=2,
+                    ffmpeg_params=["-ac", "1"],
+                    logger=None,
+                )
+                self.duration = clip.duration
         except Exception:
             logger.exception("Audio extraction failed")
             raise
@@ -156,9 +117,8 @@ class AutomaticSpeechRecognition:
         self.transcription = None
 
     def transcribe(self):
-        ensure_ffmpeg_on_path()
         model = get_whisper_model(self.model_size)
-        audio = whisper_timestamped.load_audio(self.audio_path)
+        audio = read_whisper_audio(self.audio_path)
 
         self.transcription = whisper_timestamped.transcribe(
             model,
@@ -177,7 +137,11 @@ class AutomaticSpeechRecognition:
 
         segments_raw = list(self.transcription.get("segments", []))
         segments_compact = [
-            {"start": seg.get("start", 0.0), "end": seg.get("end", 0.0), "text": seg.get("text", "")}
+            {
+                "start": seg.get("start", 0.0),
+                "end": seg.get("end", 0.0),
+                "text": seg.get("text", ""),
+            }
             for seg in segments_raw
         ]
 
@@ -213,19 +177,39 @@ class AutomaticSpeechRecognition:
                 break
         self.transcription["segments"] = valid
 
+
 # =========================================================
 # Analysis components
 # =========================================================
 class FillerWordsAndPhrases:
     EN = {
         "words": {
-            "um", "uh", "erm", "ah", "hmm",
-            "like", "so", "just", "actually", "basically", "really",
-            "yeah", "ok", "okay", "right", "well",
-            "yknow", "youknow",
+            "um",
+            "uh",
+            "erm",
+            "ah",
+            "hmm",
+            "like",
+            "so",
+            "just",
+            "actually",
+            "basically",
+            "really",
+            "yeah",
+            "ok",
+            "okay",
+            "right",
+            "well",
+            "yknow",
+            "youknow",
         },
         "phrases": {
-            "you know", "i mean", "kind of", "sort of", "you see", "let's say",
+            "you know",
+            "i mean",
+            "kind of",
+            "sort of",
+            "you see",
+            "let's say",
         },
     }
 
@@ -242,7 +226,7 @@ class FillerWordsAndPhrases:
         """
         word_occurrences = []
         phrase_occurrences = []
-        
+
         word_counts: Dict[str, int] = {}
         phrase_counts: Dict[str, int] = {}
 
@@ -252,45 +236,39 @@ class FillerWordsAndPhrases:
             t_norm = str(raw_text).lower().replace("’", "'").strip()
             # remove punctuation for checking
             t_check = t_norm.strip(string.punctuation)
-            
+
             if t_check in self.EN["words"]:
                 word_counts[t_check] = word_counts.get(t_check, 0) + 1
-                word_occurrences.append({
-                    "text": t_check,
-                    "start": w.get("start"),
-                    "end": w.get("end")
-                })
+                word_occurrences.append(
+                    {"text": t_check, "start": w.get("start"), "end": w.get("end")}
+                )
 
         # 2. Analyze phrases (bigrams)
-        # We need to look at adjacent words. 
+        # We need to look at adjacent words.
         # Note: self.words should be sorted by time.
         n = len(self.words)
         for i in range(n - 1):
             w1 = self.words[i]
-            w2 = self.words[i+1]
-            
+            w2 = self.words[i + 1]
+
             t1 = str(w1.get("text", "")).lower().strip(string.punctuation)
             t2 = str(w2.get("text", "")).lower().strip(string.punctuation)
-            
+
             phrase = f"{t1} {t2}"
             if phrase in self.EN["phrases"]:
                 phrase_counts[phrase] = phrase_counts.get(phrase, 0) + 1
-                phrase_occurrences.append({
-                    "text": phrase,
-                    "start": w1.get("start"),
-                    "end": w2.get("end")
-                })
+                phrase_occurrences.append(
+                    {"text": phrase, "start": w1.get("start"), "end": w2.get("end")}
+                )
 
         return {
             "occurrences": {
                 "words": word_occurrences,
                 "phrases": phrase_occurrences,
             },
-            "counts": {
-                "words": word_counts,
-                "phrases": phrase_counts
-            }
+            "counts": {"words": word_counts, "phrases": phrase_counts},
         }
+
 
 class SpeechRate:
     def __init__(self, words, window_sec=30, slow_wpm=110, fast_wpm=170, min_window_sec=10):
@@ -343,14 +321,15 @@ class SpeechRate:
                     count += 1
                 wj += 1
 
-
             wpm = (count / dur) * 60.0 if dur > 0 else 0.0
-            windows.append({
-                "start": round(cur_start, 3),
-                "end": round(cur_end, 3),
-                "wpm": round(wpm, 1),
-                "word_count": int(count),
-            })
+            windows.append(
+                {
+                    "start": round(cur_start, 3),
+                    "end": round(cur_end, 3),
+                    "wpm": round(wpm, 1),
+                    "word_count": int(count),
+                }
+            )
 
             if wpm < self.slow_wpm:
                 slow.append([round(cur_start, 3), round(cur_end, 3)])
@@ -360,6 +339,7 @@ class SpeechRate:
             cur_start = cur_end
 
         return windows, slow, fast
+
 
 class BackgroundNoise:
     def __init__(self, noise, window=30, threshold=0.45):
@@ -383,6 +363,7 @@ class BackgroundNoise:
             if period and total / period > self.threshold:
                 results.append([self.noise[start][0], self.noise[end][1]])
         return results
+
 
 class IntelligibilityFromASR:
     def __init__(
@@ -453,14 +434,16 @@ class IntelligibilityFromASR:
 
             score = self._clamp01(score)
 
-            per_segment.append({
-                "start": round(start, 3),
-                "end": round(end, 3),
-                "score": round(score, 3),
-                "confidence": None if conf_f is None else round(self._clamp01(conf_f), 3),
-                "avg_logprob": None if alp is None else float(alp),
-                "no_speech_prob": round(self._clamp01(nsp_f), 3),
-            })
+            per_segment.append(
+                {
+                    "start": round(start, 3),
+                    "end": round(end, 3),
+                    "score": round(score, 3),
+                    "confidence": None if conf_f is None else round(self._clamp01(conf_f), 3),
+                    "avg_logprob": None if alp is None else float(alp),
+                    "no_speech_prob": round(self._clamp01(nsp_f), 3),
+                }
+            )
 
             if score < self.low_conf_threshold:
                 low_conf_intervals.append([round(start, 3), round(end, 3)])
@@ -479,6 +462,7 @@ class IntelligibilityFromASR:
             "per_segment": per_segment,
             "low_confidence_intervals": low_conf_intervals,
         }
+
 
 # =========================================================
 # 🎯 Final SpeechProcessingSubsystem
@@ -500,20 +484,31 @@ class SpeechProcessingSubsystem:
                 {
                     **segment,
                     "start": max(segment["start"], presenter_start_sec),
-                    "words": [word for word in segment.get("words", []) if word["start"] >= presenter_start_sec],
+                    "words": [
+                        word
+                        for word in segment.get("words", [])
+                        if word["start"] >= presenter_start_sec
+                    ],
                 }
-                for segment in segments_raw if segment["end"] > presenter_start_sec
+                for segment in segments_raw
+                if segment["end"] > presenter_start_sec
             ]
             segments_compact = [
                 {
                     "start": segment["start"],
                     "end": segment["end"],
-                    "text": " ".join(word["text"] for word in segment["words"] if word.get("text") != "[*]"),
+                    "text": " ".join(
+                        word["text"] for word in segment["words"] if word.get("text") != "[*]"
+                    ),
                 }
                 for segment in segments_raw
             ]
             words = [word for word in words if word["start"] >= presenter_start_sec]
-            noise = [(max(start, presenter_start_sec), end) for start, end in noise if end > presenter_start_sec]
+            noise = [
+                (max(start, presenter_start_sec), end)
+                for start, end in noise
+                if end > presenter_start_sec
+            ]
             text = " ".join(segment["text"] for segment in segments_compact)
 
         self.segments = segments_compact
@@ -540,11 +535,11 @@ class SpeechProcessingSubsystem:
 
         return {
             "transcription": self.text,
-            "segments": self.segments,               # compact for alignment
-            "segments_raw": self.segments_raw,       # full whisper segments for confidence later
+            "segments": self.segments,  # compact for alignment
+            "segments_raw": self.segments_raw,  # full whisper segments for confidence later
             "filler_words": filler_stats["counts"]["words"],
             "filler_phrases": filler_stats["counts"]["phrases"],
-            "filler_occurrences": filler_stats["occurrences"], # Added for per-slide feedback
+            "filler_occurrences": filler_stats["occurrences"],  # Added for per-slide feedback
             "speech_rate": {
                 "windows": rate_windows,
                 "slow": slow,

@@ -44,6 +44,3 @@ def analyze_speech_tool(
         intelligibility_segment_len=intelligibility_segment_len,
         presenter_start_sec=presenter_start_sec,
     )
-
-
-

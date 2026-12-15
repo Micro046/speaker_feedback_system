@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import gc
 import torch
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from speaker_feedback.video_analysis.clothing_analysis import analyze_clothing, ClothingConfig
 

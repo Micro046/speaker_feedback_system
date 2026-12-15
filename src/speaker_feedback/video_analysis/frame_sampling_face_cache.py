@@ -9,7 +9,6 @@ import cv2
 import numpy as np
 import torch
 from facenet_pytorch import MTCNN, InceptionResnetV1
-from scipy.spatial.distance import cosine
 
 
 def _force_cleanup():
@@ -121,7 +120,7 @@ def build_face_cache(
         "fps": float,
         "slide_frame_mapping": { slide_id: {...} },
         # face_crops_cache: { frame_idx: [ {bbox, confidence, area, embedding} ] }
-        "dominant_embedding": List[float],    
+        "dominant_embedding": List[float],
         "stats": {...}
       }
     """
@@ -150,7 +149,7 @@ def build_face_cache(
         factor=cfg.mtcnn_factor,
         device=cfg.device,
     )
-    resnet = InceptionResnetV1(pretrained='vggface2').eval().to(cfg.device)
+    resnet = InceptionResnetV1(pretrained="vggface2").eval().to(cfg.device)
 
     face_crops_cache: Dict[int, List[Dict[str, Any]]] = {}
 
@@ -213,20 +212,22 @@ def build_face_cache(
             boxes_list = [None] * len(valid_idxs)
             probs_list = [None] * len(valid_idxs)
 
-        # Temp batch storage to run Resnet in batch? 
-        # Actually Resnet expects 160x160 tensors. 
+        # Temp batch storage to run Resnet in batch?
+        # Actually Resnet expects 160x160 tensors.
         # Let's extract crops, resize, and run batch.
-        
+
         crops_in_batch = []
-        metadata_in_batch = [] # (idx, bbox, etc)
+        metadata_in_batch = []  # (idx, bbox, etc)
 
         for idx, boxes, probs, img_rgb in zip(valid_idxs, boxes_list, probs_list, batch_rgb):
             sid = frame_to_slide.get(idx)
-            if sid is None: continue
+            if sid is None:
+                continue
 
             if boxes is not None and probs is not None:
                 candidates = [
-                    (b, p) for b, p in zip(boxes, probs)
+                    (b, p)
+                    for b, p in zip(boxes, probs)
                     if p is not None and float(p) >= cfg.prob_thresh
                 ]
                 if candidates:
@@ -234,7 +235,7 @@ def build_face_cache(
                     b, p = max(candidates, key=lambda x: box_area_xyxy(x[0]))
                     scale = scales[idx]
                     x1, y1, x2, y2 = [int(coord / scale) for coord in b[:4]]
-                    
+
                     # Crop from ORIGINAL SMALL RGB (scaled) to save IO, then resize to 160x160
                     # boxes are in small coordinates
                     bx1, by1, bx2, by2 = [int(c) for c in b[:4]]
@@ -242,42 +243,44 @@ def build_face_cache(
                     h_s, w_s = img_rgb.shape[:2]
                     bx1, by1 = max(0, bx1), max(0, by1)
                     bx2, by2 = min(w_s, bx2), min(h_s, by2)
-                    
+
                     if bx2 > bx1 and by2 > by1:
                         face_img = img_rgb[by1:by2, bx1:bx2]
                         face_img = cv2.resize(face_img, (160, 160))
-                        
+
                         # Normalize for InceptionResnetV1 (whitening)
                         face_tensor = torch.tensor(face_img).permute(2, 0, 1).float()
                         face_tensor = (face_tensor - 127.5) / 128.0
-                        
+
                         crops_in_batch.append(face_tensor)
-                        metadata_in_batch.append({
-                            "frame_idx": idx,
-                            "bbox": [x1, y1, x2, y2],
-                            "confidence": float(p),
-                            "area": float(box_area_xyxy(b) / (scale * scale)),
-                            "slide_id": sid
-                        })
-            
+                        metadata_in_batch.append(
+                            {
+                                "frame_idx": idx,
+                                "bbox": [x1, y1, x2, y2],
+                                "confidence": float(p),
+                                "area": float(box_area_xyxy(b) / (scale * scale)),
+                                "slide_id": sid,
+                            }
+                        )
+
             total_processed += 1
 
         # Run Resnet Batch
         if crops_in_batch:
             batch_t = torch.stack(crops_in_batch).to(cfg.device)
             with torch.no_grad():
-                emb_batch = resnet(batch_t).cpu().numpy() # [N, 512]
-            
+                emb_batch = resnet(batch_t).cpu().numpy()  # [N, 512]
+
             for meta, emb in zip(metadata_in_batch, emb_batch):
                 # normalize embedding
                 norm = np.linalg.norm(emb)
                 if norm > 0:
                     emb = emb / norm
-                
+
                 meta["embedding"] = emb.tolist()
-                
+
                 # Store tentatively (will filter later)
-                # Note: We store ALL processed faces. 
+                # Note: We store ALL processed faces.
                 # But we only picked ONE per frame above.
                 idx = meta["frame_idx"]
                 face_crops_cache[idx] = [meta]
@@ -291,24 +294,24 @@ def build_face_cache(
 
     # 3. Clustering & Filtering
     # "Robust Dominant Speaker": Mean of all faces.
-    # Refinement: Reject outliers iteratively? 
+    # Refinement: Reject outliers iteratively?
     # One-pass: Calc mean, keep faces with sim > 0.6.
-    
+
     dominant_emb = None
     if all_embeddings_list:
         matrix = np.stack(all_embeddings_list)
         mean_vec = np.mean(matrix, axis=0)
         norm = np.linalg.norm(mean_vec)
         if norm > 0:
-           dominant_emb = mean_vec / norm
+            dominant_emb = mean_vec / norm
         else:
-           dominant_emb = mean_vec
-    
+            dominant_emb = mean_vec
+
     filtered_cache = {}
     filtered_count = 0
-    
+
     threshold = 0.6
-    
+
     if dominant_emb is not None:
         for idx, faces in face_crops_cache.items():
             valid_faces = []
@@ -317,11 +320,11 @@ def build_face_cache(
                 sim = np.dot(emb, dominant_emb)
                 if sim >= threshold:
                     valid_faces.append(f)
-            
+
             if valid_faces:
                 filtered_cache[idx] = valid_faces
                 filtered_count += len(valid_faces)
-                
+
                 # Update map
                 sid = frame_to_slide[idx]
                 slide_frame_mapping[sid]["face_count_per_frame"][idx] = len(valid_faces)
@@ -346,7 +349,9 @@ def build_face_cache(
         "processed_frames": total_processed,
         "frames_with_faces_raw": len(all_embeddings_list),
         "frames_with_faces_filtered": filtered_count,
-        "face_detection_rate": (filtered_count / len(all_frame_indices)) if all_frame_indices else 0.0,
+        "face_detection_rate": (filtered_count / len(all_frame_indices))
+        if all_frame_indices
+        else 0.0,
         "time_sec": t1 - t0,
     }
 

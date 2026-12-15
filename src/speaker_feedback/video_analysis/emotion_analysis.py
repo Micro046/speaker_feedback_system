@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import gc
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 from collections import defaultdict, Counter
 
 import cv2
@@ -112,12 +112,14 @@ def pick_best_frames_per_slide(
         candidates.sort(reverse=True, key=lambda x: (x[0], x[1]))
 
         for _, conf, idx, bbox in candidates[: cfg.frames_per_slide_max]:
-            picked.append({
-                "slide_id": int(slide_id),
-                "frame_idx": int(idx),
-                "face_conf": float(conf),
-                "bbox": bbox,
-            })
+            picked.append(
+                {
+                    "slide_id": int(slide_id),
+                    "frame_idx": int(idx),
+                    "face_conf": float(conf),
+                    "bbox": bbox,
+                }
+            )
 
     picked.sort(key=lambda r: (r["slide_id"], -r["face_conf"]))
     if len(picked) > cfg.max_total_frames:
@@ -187,11 +189,13 @@ def analyze_emotions(
         crop_rgb = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2RGB)
 
         face_crops_rgb.append(crop_rgb)
-        face_meta.append({
-            "slide_id": rec["slide_id"],
-            "frame_idx": rec["frame_idx"],
-            "face_conf": rec["face_conf"],
-        })
+        face_meta.append(
+            {
+                "slide_id": rec["slide_id"],
+                "frame_idx": rec["frame_idx"],
+                "face_conf": rec["face_conf"],
+            }
+        )
 
     cap.release()
     _force_cleanup()
@@ -218,7 +222,7 @@ def analyze_emotions(
     bs = int(cfg.batch_size)
 
     for i in range(0, len(face_crops_rgb), bs):
-        batch = face_crops_rgb[i:i + bs]
+        batch = face_crops_rgb[i : i + bs]
         features = fer.extract_features(batch)
         _, scores = fer.classify_emotions(features, logits=True)
         all_scores.extend(scores)
@@ -264,14 +268,16 @@ def analyze_emotions(
         margin = float(np.max(top2) - np.min(top2))
 
         per_slide_probs[sid].append(p)
-        per_slide_frames[sid].append({
-            "frame_idx": int(meta["frame_idx"]),
-            "face_conf": float(meta["face_conf"]),
-            "emotion": fer.idx_to_emotion_class[eidx],
-            "confidence": float(np.max(p)),
-            "entropy": _entropy(p),
-            "dominant_margin": margin,
-        })
+        per_slide_frames[sid].append(
+            {
+                "frame_idx": int(meta["frame_idx"]),
+                "face_conf": float(meta["face_conf"]),
+                "emotion": fer.idx_to_emotion_class[eidx],
+                "confidence": float(np.max(p)),
+                "entropy": _entropy(p),
+                "dominant_margin": margin,
+            }
+        )
 
     slide_summaries: Dict[str, Any] = {}
 
@@ -309,7 +315,9 @@ def analyze_emotions(
         avg_margin = float(np.mean([f["dominant_margin"] for f in frames])) if frames else 0.0
 
         # evidence frames: top by confidence
-        top_frames = sorted(frames, key=lambda r: r["confidence"], reverse=True)[: cfg.top_frames_per_slide]
+        top_frames = sorted(frames, key=lambda r: r["confidence"], reverse=True)[
+            : cfg.top_frames_per_slide
+        ]
 
         slide_summaries[str(sid)] = {
             "dominant_emotion": dominant,

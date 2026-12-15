@@ -1,9 +1,13 @@
-from speaker_feedback.slide_analysis.slide_transition_ssim import detect_transitions_and_segments, build_predictor
+from speaker_feedback.slide_analysis.slide_transition_ssim import (
+    detect_transitions_and_segments,
+    build_predictor,
+)
 from speaker_feedback.slide_analysis.slide_refine_ocr import SlideOCRRefiner, OCRRefineConfig
 import gc
-import torch 
+import torch
 
 from typing import Any, Dict
+
 
 def detect_and_ocr_slides(
     video_path: str,
@@ -47,12 +51,14 @@ def detect_and_ocr_slides(
 
     return {
         "video_path": video_path,
-        "raw_count": len(raw_segments),          
-        "final_count": len(final_segments),    
+        "raw_count": len(raw_segments),
+        "final_count": len(final_segments),
         "raw_ssim_count": len(raw_segments),
         "final_slide_count": len(final_segments),
         "segments": final_segments,
-        "full_text_content": "\n".join([f"[Slide {s['slide_id']}]: {s['ocr_text']}" for s in final_segments]),
+        "full_text_content": "\n".join(
+            [f"[Slide {s['slide_id']}]: {s['ocr_text']}" for s in final_segments]
+        ),
     }
 
 
@@ -79,7 +85,9 @@ def slide_extraction_tool(
         config_path=config_path,
         sample_every_sec=sample_every_sec,
         ssim_thresh=ssim_thresh,
-        min_segment_sec=min_segment_sec, predictor=predictor, adaptive=adaptive,
+        min_segment_sec=min_segment_sec,
+        predictor=predictor,
+        adaptive=adaptive,
     )
 
     raw_segments = ssim_res["segments"]
@@ -102,7 +110,11 @@ def slide_extraction_tool(
     try:
         final_segments = refiner.refine_segments(video_path, raw_segments)
         if adaptive:
-            from speaker_feedback.slide_analysis.stability import remove_branding_bookends, filter_repeated_backdrop
+            from speaker_feedback.slide_analysis.stability import (
+                remove_branding_bookends,
+                filter_repeated_backdrop,
+            )
+
             final_segments = remove_branding_bookends(final_segments, ssim_res["video"]["duration"])
             final_segments = filter_repeated_backdrop(final_segments)
     finally:

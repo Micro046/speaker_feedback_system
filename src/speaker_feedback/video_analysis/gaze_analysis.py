@@ -36,6 +36,7 @@ class MediaPipeGazeDirection:
     Head-pose-based gaze estimator using PnP.
     Returns semantic labels: audience, script_notes, screen_left, screen_right.
     """
+
     def __init__(
         self,
         *,
@@ -46,9 +47,7 @@ class MediaPipeGazeDirection:
         try:
             import mediapipe as mp
         except Exception as e:
-            raise RuntimeError(
-                "mediapipe is required for MediaPipeGazeDirection."
-            ) from e
+            raise RuntimeError("mediapipe is required for MediaPipeGazeDirection.") from e
 
         self._mesh = mp.solutions.face_mesh.FaceMesh(
             static_image_mode=True,
@@ -64,12 +63,12 @@ class MediaPipeGazeDirection:
         # 3D Face Model Points (Generic)
         self.face_3d = np.array(
             [
-                (0.0, 0.0, 0.0),             # Nose tip
-                (0.0, -330.0, -65.0),        # Chin
-                (-225.0, 170.0, -135.0),     # Left eye left corner
-                (225.0, 170.0, -135.0),      # Right eye right corner
-                (-150.0, -150.0, -125.0),    # Left mouth corner
-                (150.0, -150.0, -125.0)      # Right mouth corner
+                (0.0, 0.0, 0.0),  # Nose tip
+                (0.0, -330.0, -65.0),  # Chin
+                (-225.0, 170.0, -135.0),  # Left eye left corner
+                (225.0, 170.0, -135.0),  # Right eye right corner
+                (-150.0, -150.0, -125.0),  # Left mouth corner
+                (150.0, -150.0, -125.0),  # Right mouth corner
             ],
             dtype=np.float64,
         )
@@ -110,9 +109,7 @@ class MediaPipeGazeDirection:
 
         dist_matrix = np.zeros((4, 1), dtype=np.float64)
 
-        success, rot_vec, _ = cv2.solvePnP(
-            self.face_3d, face_2d, cam_matrix, dist_matrix
-        )
+        success, rot_vec, _ = cv2.solvePnP(self.face_3d, face_2d, cam_matrix, dist_matrix)
 
         if not success:
             return "unknown", 0.0
@@ -123,9 +120,8 @@ class MediaPipeGazeDirection:
         # Angles: x=Pitch, y=Yaw, z=Roll
         pitch = self._normalize_angle(float(angles[0]))
         yaw = self._normalize_angle(float(angles[1]))
-        if (
-            abs(yaw) <= (self._cfg.yaw_center_thresh + 2.0)
-            and abs(pitch) <= float(self._cfg.pitch_baseline_max_abs)
+        if abs(yaw) <= (self._cfg.yaw_center_thresh + 2.0) and abs(pitch) <= float(
+            self._cfg.pitch_baseline_max_abs
         ):
             self._pitch_samples.append(pitch)
             if len(self._pitch_samples) >= max(self._cfg.pitch_baseline_min_samples, 1):
@@ -168,7 +164,7 @@ class MediaPipeGazeDirection:
 
     @staticmethod
     def summarize_gaze(labels) -> Dict[str, object]:
-        valid = [l for l in labels if l not in {"no_face", "unknown"}]
+        valid = [label for label in labels if label not in {"no_face", "unknown"}]
         if not valid:
             return {
                 "dominant_focus": "unknown",
@@ -272,12 +268,14 @@ def pick_frames(slide_frame_mapping, face_crops_cache, cfg: GazeConfig):
         cands.sort(reverse=True, key=lambda x: (x[0], x[1]))
         frames = []
         for _, conf, idx, bbox in cands[: cfg.frames_per_slide_max]:
-            frames.append({
-                "slide_id": int(sid),
-                "frame_idx": int(idx),
-                "face_conf": float(conf),
-                "bbox": bbox
-            })
+            frames.append(
+                {
+                    "slide_id": int(sid),
+                    "frame_idx": int(idx),
+                    "face_conf": float(conf),
+                    "bbox": bbox,
+                }
+            )
         if frames:
             picked_by_slide[int(sid)] = frames
 
@@ -359,13 +357,15 @@ def analyze_gaze(
             gaze, conf = "no_gaze", 0.0
 
         conf = float(conf) if conf is not None else 0.0
-        slide_records[sid].append({
-            "frame_idx": int(rec["frame_idx"]),
-            "t_sec": float(rec["frame_idx"]) / float(fps),
-            "gaze": gaze,
-            "gaze_conf": conf,
-            "face_conf": float(rec["face_conf"]),
-        })
+        slide_records[sid].append(
+            {
+                "frame_idx": int(rec["frame_idx"]),
+                "t_sec": float(rec["frame_idx"]) / float(fps),
+                "gaze": gaze,
+                "gaze_conf": conf,
+                "face_conf": float(rec["face_conf"]),
+            }
+        )
 
         if conf >= cfg.min_gaze_conf and gaze not in {"no_face", "unknown"}:
             valid_labels.append(gaze)
@@ -402,7 +402,11 @@ def analyze_gaze(
         sampled = attempted_per_slide.get(sid, 0)
         recs = slide_records.get(sid, [])
 
-        valid = [r for r in recs if r["gaze"] not in {"no_face", "unknown"} and r["gaze_conf"] >= cfg.min_gaze_conf]
+        valid = [
+            r
+            for r in recs
+            if r["gaze"] not in {"no_face", "unknown"} and r["gaze_conf"] >= cfg.min_gaze_conf
+        ]
 
         labels = [r["gaze"] for r in valid]
         if labels:
@@ -414,7 +418,9 @@ def analyze_gaze(
                 "recommendation": "Insufficient face visibility to assess gaze.",
             }
 
-        evidence = sorted(valid, key=lambda r: r["gaze_conf"], reverse=True)[: cfg.top_evidence_frames]
+        evidence = sorted(valid, key=lambda r: r["gaze_conf"], reverse=True)[
+            : cfg.top_evidence_frames
+        ]
 
         coverage_ratio = float(round(len(valid) / max(sampled, 1), 3))
 
@@ -427,7 +433,7 @@ def analyze_gaze(
 
         slide_summaries[str(sid)] = {
             "dominant_focus": summ["dominant_focus"],
-            "focus_distribution": summ["focus_dist"], # {audience, script, slides}
+            "focus_distribution": summ["focus_dist"],  # {audience, script, slides}
             "focus_dist": summ["focus_dist"],
             "distribution": dist_lr,  # left/right/center for downstream aggregation
             "recommendation": summ["recommendation"],
@@ -440,7 +446,8 @@ def analyze_gaze(
                 "min_valid_frames": cfg.min_valid_frames_per_slide,
                 "min_coverage_ratio": cfg.min_coverage_ratio,
                 "is_reliable": bool(
-                    len(valid) >= cfg.min_valid_frames_per_slide and coverage_ratio >= cfg.min_coverage_ratio
+                    len(valid) >= cfg.min_valid_frames_per_slide
+                    and coverage_ratio >= cfg.min_coverage_ratio
                 ),
             },
         }
@@ -454,7 +461,7 @@ def analyze_gaze(
                 slide_issues.append("Reading from script")
             if summ["focus_dist"]["slides"] > 40.0:
                 slide_issues.append("Staring at slides")
-            
+
         if slide_issues:
             issues[str(sid)] = slide_issues
 
@@ -475,6 +482,6 @@ def analyze_gaze(
                 "min_valid_frames_per_slide": cfg.min_valid_frames_per_slide,
                 "min_coverage_ratio": cfg.min_coverage_ratio,
                 "min_overall_valid_ratio": cfg.min_overall_valid_ratio,
-            }
+            },
         },
     }

@@ -36,14 +36,13 @@ def _extract_workflow_result(text: str) -> str:
         result_lines.append(line)
     return "\n".join(result_lines).strip()
 
+
 def _ensure_venv_bin_on_path() -> None:
     venv_bin = str(Path(sys.executable).resolve().parent)
     path = os.environ.get("PATH", "")
     parts = path.split(os.pathsep) if path else []
     if venv_bin not in parts:
         os.environ["PATH"] = os.pathsep.join([venv_bin, path]) if path else venv_bin
-        
-
 
 
 def _nat_run_help(nat_bin: str) -> str:
@@ -68,9 +67,7 @@ def run_nemo_react_recommendations(
     _ensure_venv_bin_on_path()
 
     if shutil.which(nat_bin) is None:
-        raise FileNotFoundError(
-            f"'{nat_bin}' not found on PATH. PATH={os.environ.get('PATH','')}"
-        )
+        raise FileNotFoundError(f"'{nat_bin}' not found on PATH. PATH={os.environ.get('PATH', '')}")
 
     cfg = str(Path(config_file).expanduser().resolve())
 
