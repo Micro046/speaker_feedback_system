@@ -1,4 +1,5 @@
 """Revisit missing reviews without changing the timed run or resending successful reviews."""
+
 import asyncio
 import json
 import pickle
@@ -9,10 +10,10 @@ import httpx
 from agents import OpenAIChatCompletionsModel, set_tracing_disabled
 from dotenv import dotenv_values
 from openai import AsyncOpenAI
+from review_reports import TITLES
 
 from speaker_feedback.reporting import combined_recommendations as report
-from speaker_feedback.reporting.rehearsal import words_from_speech, render_guide
-from review_reports import TITLES
+from speaker_feedback.reporting.rehearsal import render_guide, words_from_speech
 
 
 async def retry(folder, visual_only=False):
@@ -21,7 +22,11 @@ async def retry(folder, visual_only=False):
 
     set_tracing_disabled(True)
     payload = read("content-payload")
-    content = read("retry-content") if (folder / "retry-content.json").exists() else read("content-report")
+    content = (
+        read("retry-content")
+        if (folder / "retry-content.json").exists()
+        else read("content-report")
+    )
     resumed = (folder / "retry-visual.json").exists()
     visual = read("retry-visual") if resumed else read("visual-report")
     original = content["slides"]
@@ -42,18 +47,27 @@ async def retry(folder, visual_only=False):
 
     hooks = report.FreeRoutePacer().hooks(log)
     async with httpx.AsyncClient(timeout=75, event_hooks=hooks) as http:
-        client = AsyncOpenAI(base_url=report.OPEN_ROUTER_BASE_URL, api_key=dotenv_values(".env")["OPEN_ROUTER"],
-                             http_client=http, max_retries=0)
+        client = AsyncOpenAI(
+            base_url=report.OPEN_ROUTER_BASE_URL,
+            api_key=dotenv_values(".env")["OPEN_ROUTER"],
+            http_client=http,
+            max_retries=0,
+        )
         model = OpenAIChatCompletionsModel(model="openrouter/free", openai_client=client)
         sem = asyncio.Semaphore(1)
         if visual_only:
             agent = report._build_visual_agent(model)
             cfg = report.VisualRunConfig(max_concurrency=1, max_retries=1)
-            merged = {str(s["slide_id"]): s for s in report._merge_visual_slide_data(read("visual-payload"))}
+            merged = {
+                str(s["slide_id"]): s
+                for s in report._merge_visual_slide_data(read("visual-payload"))
+            }
             for i, old in enumerate(visual["slides"]):
                 sid = str(old["slide_id"])
                 if sid in todo and sid in merged:
-                    visual["slides"][i] = await report._analyze_visual_slide(merged[sid], agent, sem, cfg)
+                    visual["slides"][i] = await report._analyze_visual_slide(
+                        merged[sid], agent, sem, cfg
+                    )
                     print(sid, visual["slides"][i]["status"], flush=True)
         else:
             agent = report._build_content_agent(model)
@@ -62,7 +76,8 @@ async def retry(folder, visual_only=False):
                 if slide["slide_id"] in todo:
                     assert slide["slide_id"] == original[i]["slide_id"]
                     original[i] = await report._analyze_content_slide(
-                        slide, payload["overall"], payload["derived_metrics"], agent, sem, cfg)
+                        slide, payload["overall"], payload["derived_metrics"], agent, sem, cfg
+                    )
                     print(slide["slide_id"], original[i].get("verification"), flush=True)
     assert all(r["cost"] == 0 for r in records if r["status"] == 200)
     log_file = "retry-visual-log.json" if visual_only else "retry-log.json"

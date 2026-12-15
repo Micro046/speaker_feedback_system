@@ -1,13 +1,15 @@
 """Regenerate presenter guides from trusted local runs, without model calls."""
+
 import json
 import pickle
 import sys
 from pathlib import Path
+
 from speaker_feedback.reporting.combined_recommendations import (
-    _merge_visual_slide_data, _visual_summary,
+    _merge_visual_slide_data,
+    _visual_summary,
 )
 from speaker_feedback.reporting.rehearsal import render_guide, words_from_speech
-
 
 TITLES = {
     "emily": "Emily Johnston   /   Mosquito research",
