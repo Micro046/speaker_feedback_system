@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .rehearsal import render_guide
 from .evidence import prepare, verify_coaching, verify_visual
 
 import asyncio
@@ -754,6 +755,8 @@ async def run_combined_recommendations(
     model_name: str = DEFAULT_MODEL_NAME,
     content_cfg: Optional[ContentRunConfig] = None,
     visual_cfg: Optional[VisualRunConfig] = None,
+    transcript_words=None,
+    presentation_name="Presentation",
 ) -> dict:
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -769,12 +772,18 @@ async def run_combined_recommendations(
         content_report, visual_report = await asyncio.gather(content_task, visual_task)
 
     pdf_path = output_dir / "presentation_feedback_report.pdf"
-    build_combined_pdf(content_report, visual_report, pdf_path)
+    technical_path = output_dir / "technical_report.pdf"
+    build_combined_pdf(content_report, visual_report, technical_path)
+    if transcript_words is None:
+        pdf_path = technical_path
+    else:
+        render_guide(pdf_path, content_report, visual_report, transcript_words, presentation_name)
 
     return {
         "content_report": content_report,
         "visual_report": visual_report,
         "paths": {
             "combined_pdf": str(pdf_path),
+            "technical_pdf": str(technical_path),
         },
     }

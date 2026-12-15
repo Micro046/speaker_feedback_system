@@ -34,6 +34,7 @@ from speaker_feedback.agents.tools.slide_ocr_tool import slide_extraction_tool  
 from speaker_feedback.agents.tools.speech_analysis_tool import analyze_speech_tool  # noqa: E402
 from speaker_feedback.reporting.semantic import similarity as semantic_similarity
 from speaker_feedback.config.thresholds import DEFAULT_THRESHOLDS_PATH, load_thresholds  # noqa: E402
+from speaker_feedback.reporting.rehearsal import words_from_speech
 from speaker_feedback.reporting.combined_recommendations import (  # noqa: E402
     ContentRunConfig,
     VisualRunConfig,
@@ -191,12 +192,7 @@ def _weighted_avg(
 
 def _assign_speech(speech_result: dict, slides: List[dict]) -> tuple[dict, list]:
     """Assign each timestamped word once. Keep speech outside slides for review."""
-    words = [
-        word
-        for segment in speech_result.get("segments_raw", [])
-        for word in segment.get("words", [])
-        if word.get("text") and word["text"] != "[*]"
-    ]
+    words = words_from_speech(speech_result)
     if not words:
         # Older payloads only contain utterances, so assign those once as units.
         words = speech_result.get("segments", [])
@@ -661,6 +657,8 @@ def generate_report_pdf_from_video(video_path: str, presenter_start_sec: float |
     results = asyncio.run(
         run_combined_recommendations(
             content_report_payload=content_payload,
+            transcript_words=words_from_speech(speech_result),
+            presentation_name=Path(video_path).stem.replace("_", " "),
             visual_report_payload=visual_payload,
             output_dir=run_dir,
             content_cfg=content_cfg,
@@ -672,6 +670,12 @@ def generate_report_pdf_from_video(video_path: str, presenter_start_sec: float |
     yield logs_text, results["paths"]["combined_pdf"]
 
 
+def report_downloads(video_path, presenter_start_sec):
+    for log, guide in generate_report_pdf_from_video(video_path, presenter_start_sec):
+        appendix = Path(guide).with_name("technical_report.pdf") if guide else None
+        yield log, guide, str(appendix) if appendix and appendix.is_file() else None
+
+
 def build_app() -> gr.Blocks:
     pdf_component = gr.PDF if hasattr(gr, "PDF") else gr.File
 
@@ -680,7 +684,7 @@ def build_app() -> gr.Blocks:
             """
             <section class="prism-hero">
               <h1 class="prism-title">PRISM: Slide-Aligned Feedback for Presentation Skills</h1>
-              <p class="prism-subtitle">Upload a presentation video and receive a polished, slide-aware coaching report.</p>
+              <p class="prism-subtitle">Upload a talk to find a moment to replay, a change to try and a way to check it.</p>
               <div class="prism-badges">
                 <span class="prism-badge">GPU-Ready</span>
                 <span class="prism-badge">Slide + Speech Alignment</span>
@@ -707,21 +711,22 @@ def build_app() -> gr.Blocks:
                     """
                     <div class="prism-step">1) Speech + slide sync to align talking points.</div>
                     <div class="prism-step">2) Head direction, gestures, and facial expressions analyzed.</div>
-                    <div class="prism-step">3) Unified coaching PDF with slide-specific tips.</div>
+                    <div class="prism-step">3) A rehearsal exercise based on your own words.</div>
                     """,
                 )
                 gr.Markdown("### Output")
-                gr.Markdown("- One combined PDF report\n- Slide-by-slide evidence\n- Actionable coaching tips")
+                gr.Markdown("- Short rehearsal guide\n- Separate technical report")
 
         with gr.Accordion("Live progress", open=False):
             log_out = gr.Textbox(label="Progress log", lines=12, interactive=False, elem_classes=["prism-log"])
 
-        pdf_out = pdf_component(label="Combined PDF", elem_classes=["prism-pdf"])
+        pdf_out = pdf_component(label="Your rehearsal guide", elem_classes=["prism-pdf"])
+        technical_out = gr.File(label="Technical report with supporting evidence")
 
         run_btn.click(
-            fn=generate_report_pdf_from_video,
+            fn=report_downloads,
             inputs=[video_file, presenter_start],
-            outputs=[log_out, pdf_out],
+            outputs=[log_out, pdf_out, technical_out],
         )
 
     demo.queue()

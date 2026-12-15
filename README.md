@@ -28,15 +28,12 @@ into a single structured pipeline that produces an actionable PDF report for pre
 
 ## What the User Gets
 
-- A single **PDF coaching report** with:
-  - slide-by-slide feedback  
-  - extracted slide text  
-  - aligned speech excerpts  
-  - delivery cues (gaze, gestures, emotions, attire)  
-  - quantitative metrics  
-  - natural-language recommendations (optional)
+The Gradio app produces two downloads.
 
-- Intermediate JSON payloads for reproducibility and analysis.
+- **Rehearsal guide**. Start with a timestamped excerpt, a suggested delivery change and a listener check. Where there is enough material, a second page gives up to three moments to replay. Speech-only recordings can use this guide too.
+- **Technical report**. Inspect detected intervals, slide text, speech excerpts and available measurements. The app saves both input payloads locally.
+
+The English rehearsal rules work from timestamped ASR words and can misrecognize names or split sentences. Check the recording before making edits. The guide suggests exercises, without grading the speaker. See the [evaluation protocol](evaluation/README.md) for limitations.
 
 ---
 
@@ -100,13 +97,12 @@ After processing a video:
 
 ```
 
-data/outputs/
-├── content_report_payload.json        # Slide + speech analysis
-├── visual_report_payload.json         # Visual modalities
-└── gradio/<timestamp>/
-└── presentation_feedback_report.pdf
-
-````
+data/outputs/gradio/<run>/
+├── content_report_payload.json
+├── visual_report_payload.json
+├── presentation_feedback_report.pdf
+└── technical_report.pdf
+```
 
 Payloads include timestamps, slide IDs, metrics, OCR text, and detected events.
 
@@ -190,7 +186,7 @@ The app:
 
 * shows live progress across modalities
 * saves all artifacts
-* generates a single coaching PDF
+* offers the rehearsal guide and technical report separately
 
 ---
 

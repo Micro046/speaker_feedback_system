@@ -8,7 +8,7 @@ Run from the repository root with the existing Mac environment. Local media, mod
 
 Run evaluation/check_dataset.py to check the folders. With PYTHONPATH=src, run evaluation/detector.py. The evaluation uses the supplied test partition once with model_best.pth and my_custom_config.yaml. Remove the saved prediction JSON only when intentionally repeating inference. The script remaps ground-truth annotation IDs to positive integers because COCO uses zero for unmatched predictions. It evaluates the Slide class, omitting the unused parent category. AP uses standard COCO box thresholds from 0.50 through 0.95, a 0.001 score floor and up to 100 detections per image. For the application operating point only the best box above 0.95 is kept. IoU uses floating-point coordinates, with zero for misses. A whole-frame prediction is a simple geometric baseline. The test set contains only positives. It cannot estimate performance on negative frames.
 
-## Baseline video protocol at commit e63c179
+## Baseline video protocol at commit 9964546
 
 These commands describe the frozen baseline. For the current branch, use the adaptive protocol below.
 
@@ -62,3 +62,9 @@ done
 The adaptive path compares quarter-second grayscale thumbnails in fixed coordinates. A perceptual hash, pixel changes, global SSIM and a second observation filter unstable changes. These raw events include camera motion. The detector checks each scene in windows up to ten seconds, retaining the first box when successive boxes overlap sufficiently. A missing detection or confirmed cut resets reuse. The minimum scene length is two probes (0.5 s), overriding the older two-second minimum. Three crops compete by sharpness. Confidence and token count determine when to use Qwen after local OCR. Exact duplicate images can reuse text and descriptions. The speech and video stages overlap, so stage times cannot be summed. The timing comparison includes all configuration changes, not a causal breakdown by component.
 
 The content model proposes two spans and an exercise. A deterministic verifier checks that the spans occur in their respective sources. It supplies the exercise wording. The speech rule requires timestamp evidence and matching transcript counts for repeated hesitation sounds. The visual coach selects among exercises gated by the available measurements. A valid source span can still be irrelevant or misrecognized. The verifier does not establish usefulness.
+
+### Presenter reports
+
+Run `PYTHONPATH=src .venv/bin/python evaluation/review_reports.py emily erik-hanberg schoolwiki entity-explosion wikimania-age-verification` to render automatic.pdf in each completed run folder without additional model calls. Use only trusted local pickle files. The rehearsal guide uses the original timestamped speech across cuts, including words outside detected screens. It proposes emphasis or a pause, then selects up to three replay prompts using the transcript and available checked recommendations. Its timestamps are displayed in whole seconds. The technical PDF retains diagnostic measurements.
+
+An optional local editor-notes.json produces a separate reviewed.pdf. The renderer derives timestamps from exact transcript matches and rejects unknown excerpts. The suggestions in this version are editorial examples. Exclude them from automated results and any evaluation of the app's unaided output.
