@@ -101,6 +101,9 @@ def slide_extraction_tool(
 
     try:
         final_segments = refiner.refine_segments(video_path, raw_segments)
+        if adaptive:
+            from speaker_feedback.slide_analysis.stability import remove_branding_bookends
+            final_segments = remove_branding_bookends(final_segments, ssim_res["video"]["duration"])
     finally:
         refiner.unload()
         del refiner

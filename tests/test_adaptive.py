@@ -37,3 +37,12 @@ def test_cached_crop_and_fast_ocr(monkeypatch,tmp_path):
     result=refiner.refine_segments(path,segments)
     assert len(result)==2 and calls==[(32,32,3)]
     assert all(s['ocr_backend']=='rapidocr' and s['ocr_quality']>0 for s in result)
+
+
+def test_branding_needs_matching_bookends():
+    from speaker_feedback.slide_analysis.stability import remove_branding_bookends
+    first=dict(start_time=0,end_time=3,description="A logo",ocr_text="University name")
+    last=dict(first,start_time=90,end_time=93,ocr_text="Universityname")
+    body=dict(start_time=3,end_time=90,description="Results")
+    assert remove_branding_bookends([first,body,last],93)==[dict(body,slide_id=1)]
+    assert len(remove_branding_bookends([first,body,dict(last,description="Slide")],93))==3

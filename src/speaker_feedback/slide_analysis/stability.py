@@ -97,7 +97,12 @@ def adaptive_segments(video, predictor, duration, step, threshold, max_side, ref
                     active = None
                     continue
                 h,w = frame.shape[:2]
-                if (box.x2-box.x1)*(box.y2-box.y1) >= .9*w*h:
+                area = (box.x2-box.x1)*(box.y2-box.y1)/(w*h)
+                # Tiny flashes within a camera view need sustained visibility.
+                if b-a < 1 and area < .2:
+                    active = None
+                    continue
+                if area >= .9:
                     rect = [0,0,w,h]
                 if active and overlap(active['bbox_xyxy'],rect) >= .6:
                     active['end_time'] = b
@@ -107,3 +112,23 @@ def adaptive_segments(video, predictor, duration, step, threshold, max_side, ref
     finally:
         cap.release()
     return samples,cuts,segments
+
+
+def remove_branding_bookends(slides, duration):
+    """Drop only brief matching logo cards at both video boundaries."""
+    if len(slides) < 3:
+        return slides
+    first, last = slides[0], slides[-1]
+    if first["start_time"] > .5 or last["end_time"] < duration-.5:
+        return slides
+    labels = []
+    for row in [first,last]:
+        if row["end_time"]-row["start_time"]>5 or "logo" not in row.get("description","").casefold():
+            return slides
+        text = row.get("ocr_text","").casefold()
+        if len(text.split())>8:
+            return slides
+        labels.append("".join(c for c in text if c.isalnum()))
+    if not labels[0] or labels[0]!=labels[1]:
+        return slides
+    return [dict(row,slide_id=i) for i,row in enumerate(slides[1:-1],1)]

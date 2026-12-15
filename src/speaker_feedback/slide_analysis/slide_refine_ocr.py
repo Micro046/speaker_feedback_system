@@ -424,7 +424,7 @@ class SlideOCRRefiner:
                             except ImportError:
                                 fast_cache[key] = ("", 0)
                         raw, confidence = fast_cache[key]
-                        if confidence >= .88 and len(tokenize(raw)) >= 3:
+                        if confidence >= .88 and len(tokenize(raw)) >= 3 and not re.search(r"[A-Za-z]{18,}", raw):
                             txt = ocr_cleanup(raw)
                             source = "rapidocr"
                     if not txt:
@@ -538,7 +538,8 @@ class SlideOCRRefiner:
                         if key not in descriptions:
                             descriptions[key] = self._rich_analysis(s["image_path"])
                         rich = descriptions[key]
-                        s["description"] = rich["description"]
+                        desc = rich["description"]
+                        s["description"] = desc if any(c.isalnum() for c in desc) else ""
                         s["key_takeaway"] = rich["key_takeaway"]
                         s["layout"] = rich.get("layout", "")
                     except Exception as e:
