@@ -24,3 +24,15 @@ def test_counts_need_timestamps_and_transcript():
 def test_visual_guard():
     data=dict(slide_id=1,gaze={"distribution":{}},gesture={})
     assert verify_visual(data,{"action":"gaze"})["status"]=="Unavailable"
+
+
+def test_optional_semantic_cue(tmp_path):
+    from speaker_feedback.reporting.semantic import similarity
+    from pathlib import Path
+    import pytest
+    assert similarity("a","b",tmp_path) is None
+    folder=Path("data/models/minilm")
+    related=similarity("Student drawings and poems","The pupils created artwork and poetry",folder)
+    if related is None:
+        pytest.skip("Optional MiniLM snapshot unavailable")
+    assert related > similarity("Student drawings and poems","Heavy equipment at a construction site",folder)

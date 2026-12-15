@@ -32,6 +32,7 @@ from speaker_feedback.agents.tools.gaze_tool import gaze_analysis_tool  # noqa: 
 from speaker_feedback.agents.tools.emotion_tool import emotion_analysis_tool  # noqa: E402
 from speaker_feedback.agents.tools.slide_ocr_tool import slide_extraction_tool  # noqa: E402
 from speaker_feedback.agents.tools.speech_analysis_tool import analyze_speech_tool  # noqa: E402
+from speaker_feedback.reporting.semantic import similarity as semantic_similarity
 from speaker_feedback.config.thresholds import DEFAULT_THRESHOLDS_PATH, load_thresholds  # noqa: E402
 from speaker_feedback.reporting.combined_recommendations import (  # noqa: E402
     ContentRunConfig,
@@ -301,6 +302,8 @@ def _build_payloads(
         speech_full = " ".join(word["text"].strip() for word in units)
         similarity = _text_similarity(s["ocr_text"], speech_full) if s.get("ocr_text") and speech_full else {}
         speech_word_count = _text_word_count(speech_full)
+        if similarity:
+            similarity["semantic_cosine"] = semantic_similarity(s["ocr_text"], speech_full, LOCAL_MODELS/"minilm")
         ocr_word_count = int(s.get("ocr_word_count", 0))
         speech_overlap_sec = 0.0
         for seg in speech_segments:

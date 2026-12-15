@@ -14,8 +14,8 @@ from agents import OpenAIChatCompletionsModel, set_tracing_disabled
 root = Path.cwd()
 import sys
 name = sys.argv[1]
-presenter_start = {"emily":24.64, "schoolwiki":0, "erik-hanberg":0}[name]
-out = root / "data/outputs/validated" / name
+presenter_start = {"emily":24.64, "schoolwiki":0, "erik-hanberg":0, "wikimania-age-verification":0}[name]
+out = root / "data/outputs/optimized" / name
 out.mkdir(exist_ok=True, parents=True)
 os.environ["PRISM_OCR_DEVICE"]="mlx"
 video = root / "data/inputs" / ("emily-johnston-3mt.mp4" if name=="emily" else f"pilot/{name}.mp4")
@@ -128,8 +128,6 @@ async def log_response(response):
 async def run_report(**kwargs):
     save_json(out / "content-payload.json", kwargs["content_report_payload"])
     save_json(out / "visual-payload.json", kwargs["visual_report_payload"])
-    if not (kwargs["visual_report_payload"].get("overall", {}).get("gaze") or {}).get("overall_summary", {}).get("valid_frames"):
-        kwargs["visual_report_payload"] = {**kwargs["visual_report_payload"], "events": {}}
     for key in ("content_cfg","visual_cfg"):
         kwargs[key].max_concurrency = 3
         kwargs[key].max_retries = 1
