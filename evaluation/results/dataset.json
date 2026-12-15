@@ -1,0 +1,31 @@
+{
+  "train": {
+    "source_filenames": 406,
+    "images": 1218,
+    "annotations": 1218,
+    "exports_per_source": {
+      "3": 406
+    },
+    "json_sha256": "ec817727694295c50ae907430193e639b27eabc1d4b1cbcaed3a41cc5603cd94"
+  },
+  "valid": {
+    "source_filenames": 116,
+    "images": 116,
+    "annotations": 116,
+    "exports_per_source": {
+      "1": 116
+    },
+    "json_sha256": "b63d2d37e9c9b25ba99860880b5a898a2bc57adbb49a128cd1c7a7f11a00a8d5"
+  },
+  "test": {
+    "source_filenames": 57,
+    "images": 57,
+    "annotations": 57,
+    "exports_per_source": {
+      "1": 57
+    },
+    "json_sha256": "95b6aebaacd21210451dc83c6a68413fbdb9d6c224d0f8140698b68a7050e1a9"
+  },
+  "distinct_source_names": 579,
+  "duplicate_byte_groups_across_splits": 0
+}

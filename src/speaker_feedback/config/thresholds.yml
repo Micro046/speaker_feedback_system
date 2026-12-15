@@ -20,8 +20,8 @@ slides:
   sample_every_sec: 1.0
   # SSIM threshold to detect slide change.
   ssim_thresh: 0.90
-  # Minimum duration in seconds to keep a slide segment.
-  min_segment_sec: 10.0
+  # Minimum visible duration in seconds for an OCR candidate.
+  min_segment_sec: 2.0
   # OCR text similarity threshold to merge near-duplicate slides.
   similarity_threshold: 0.70
   # Minimum OCR word count to accept a slide.

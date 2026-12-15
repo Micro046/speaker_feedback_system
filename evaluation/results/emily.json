@@ -1,0 +1,70 @@
+{
+  "duration_sec": 198.16,
+  "intervals": 5,
+  "assignment": {
+    "words": 543,
+    "assigned": 76,
+    "correct_including_offscreen": 534,
+    "visible_words": 85,
+    "correct_visible": 76,
+    "precision": 1.0,
+    "recall": 0.8941176470588236,
+    "accuracy_including_offscreen": 0.9834254143646409
+  },
+  "visibility_edges": {
+    "0.5": {
+      "matches": 5,
+      "predicted": 10,
+      "reference": 8,
+      "precision": 0.5,
+      "recall": 0.625,
+      "f1": 0.5555555555555556,
+      "mae_sec": 0.23999999999999985,
+      "missed": [
+        7.24,
+        81.24,
+        97.76
+      ],
+      "extra": [
+        1.0,
+        3.0,
+        8.0,
+        83.0,
+        99.0
+      ]
+    },
+    "1": {
+      "matches": 6,
+      "predicted": 10,
+      "reference": 8,
+      "precision": 0.6,
+      "recall": 0.75,
+      "f1": 0.6666666666666666,
+      "mae_sec": 0.3266666666666665,
+      "missed": [
+        81.24,
+        97.76
+      ],
+      "extra": [
+        1.0,
+        3.0,
+        83.0,
+        99.0
+      ]
+    },
+    "2": {
+      "matches": 8,
+      "predicted": 10,
+      "reference": 8,
+      "precision": 0.8,
+      "recall": 1.0,
+      "f1": 0.8888888888888888,
+      "mae_sec": 0.6199999999999999,
+      "missed": [],
+      "extra": [
+        1.0,
+        3.0
+      ]
+    }
+  }
+}

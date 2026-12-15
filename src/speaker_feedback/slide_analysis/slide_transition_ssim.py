@@ -171,6 +171,46 @@ def ssim_simple(a: np.ndarray, b: np.ndarray) -> float:
     return float(num / den) if den != 0 else 0.0
 
 
+def build_slide_segments(
+    samples: List[Dict[str, Any]],
+    transitions: List[float],
+    duration: float,
+    sample_every_sec: float,
+    min_segment_sec: float,
+    *,
+    use_full_frame: bool = False,
+) -> List[Dict[str, Any]]:
+    """Build OCR candidates from contiguous samples with slide-region evidence."""
+    segments = []
+    transition_times = set(transitions)
+    start = None
+    end = 0.0
+
+    def finish():
+        if start is not None and end - start >= min_segment_sec:
+            segments.append({
+                "slide_id": len(segments) + 1,
+                "start_time": start,
+                "end_time": end,
+                "duration": end - start,
+            })
+
+    for sample in samples:
+        t = sample["t"]
+        detected = use_full_frame or sample["bbox_xyxy"] is not None
+        if start is not None and (
+            not detected or t in transition_times or t > end + 1e-6
+        ):
+            finish()
+            start = None
+        if detected:
+            if start is None:
+                start = t
+            end = min(t + sample_every_sec, duration)
+    finish()
+    return segments
+
+
 def detect_transitions_and_segments(
     video_path: str,
     model_path: Optional[str] = None,
@@ -241,8 +281,8 @@ def detect_transitions_and_segments(
         samples.append(
             {
                 "t": t,
-                "bbox_xyxy": [bbox.x1, bbox.y1, bbox.x2, bbox.y2],
-                "score": bbox.score,
+                "bbox_xyxy": [bbox.x1, bbox.y1, bbox.x2, bbox.y2] if bbox else None,
+                "score": bbox.score if bbox else None,
                 "ssim": ssim_val,
             }
         )
@@ -252,18 +292,10 @@ def detect_transitions_and_segments(
 
     cap.release()
 
-    # segments from boundaries
-    boundaries = [0.0] + transitions + [duration]
-    segments: List[Dict[str, Any]] = []
-    slide_id = 1
-    for i in range(len(boundaries) - 1):
-        start = boundaries[i]
-        end = boundaries[i + 1]
-        if (end - start) >= min_segment_sec:
-            segments.append(
-                {"slide_id": slide_id, "start_time": start, "end_time": end, "duration": end - start}
-            )
-            slide_id += 1
+    segments = build_slide_segments(
+        samples, transitions, duration, sample_every_sec, min_segment_sec,
+        use_full_frame=predictor is None,
+    )
 
     return {
         "video": {"path": video_path, "fps": fps, "duration": duration},

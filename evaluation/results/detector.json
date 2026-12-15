@@ -1,0 +1,27 @@
+{
+  "AP": 0.8600545321253505,
+  "AP50": 1.0,
+  "AP75": 0.9786347055758207,
+  "top1_at_0.95": {
+    "images": 57,
+    "detected": 57,
+    "matches": 57,
+    "precision50": 1.0,
+    "recall50": 1.0,
+    "mean_iou_with_misses": 0.9230742394223298
+  },
+  "whole_frame": {
+    "images": 57,
+    "detected": 57,
+    "matches": 14,
+    "precision50": 0.24561403508771928,
+    "recall50": 0.24561403508771928,
+    "mean_iou_with_misses": 0.49978060497190246
+  },
+  "sensitivity_excluding_close_matches": {
+    "n": 53,
+    "AP": 0.8620116792418061,
+    "AP50": 1.0,
+    "AP75": 0.9783299084625443
+  }
+}

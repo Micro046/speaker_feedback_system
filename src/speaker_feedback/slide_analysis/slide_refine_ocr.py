@@ -65,7 +65,7 @@ def combined_similarity(
     tb = tokenize(text_b)
 
     if len(ta) < min_token_count_for_similarity and len(tb) < min_token_count_for_similarity:
-        return 1.0
+        return float(ta == tb)
 
     j = jaccard_tokens(ta, tb)
     e = edit_sim_prefix(text_a, text_b, n=edit_prefix_chars)
@@ -147,7 +147,7 @@ class OCRRefineConfig:
     # PHASE 1: Strict OCR prompt (Logic)
     ocr_prompt_strict: str = (
         "Transcribe text exactly as it appears. Return plain text only. "
-        "Do not add descriptions. Do not repeat lines."
+        "Do not add descriptions. Do not repeat lines. If no readable slide text is visible, return NO_SLIDE."
     )
 
     # PHASE 2a: Slide description (content for recommendations)
@@ -216,32 +216,12 @@ class SlideOCRRefiner:
             torch.cuda.empty_cache()
 
     # ---------------- OCR helpers ----------------
-    def _crop_slide_region(self, frame_bgr: np.ndarray) -> np.ndarray:
+    def _crop_slide_region(self, frame_bgr: np.ndarray) -> Optional[np.ndarray]:
         from speaker_feedback.slide_analysis.slide_transition_ssim import detect_bbox_on_frame, crop_slide
         bbox = detect_bbox_on_frame(frame_bgr, self.predictor, downscale_max_side=960)
         if bbox is None:
-            return frame_bgr
+            return None
         return crop_slide(frame_bgr, bbox)
-
-    def _generate_content(self, frame_bgr: np.ndarray, prompt: str) -> str:
-        """Generic generation helper."""
-        self._load_ocr_model()
-        crop = self._crop_slide_region(frame_bgr)
-        pil = Image.fromarray(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB))
-        
-        conversation = [{
-            "role": "user",
-            "content": [{"type": "image"}, {"type": "text", "text": prompt}]
-        }]
-        
-        prompt_text = self.processor.apply_chat_template(conversation, add_generation_prompt=True)
-        inputs = self.processor(text=[prompt_text], images=[pil], padding=True, return_tensors="pt").to(self.cfg.device)
-        
-        with torch.inference_mode():
-            output_ids = self.model.generate(**inputs, max_new_tokens=512)
-            
-        gen = [out[len(inp):] for inp, out in zip(inputs.input_ids, output_ids)]
-        return self.processor.batch_decode(gen, skip_special_tokens=True)[0]
 
     def _generate_content_from_crop(self, crop_bgr: np.ndarray, prompt: str) -> str:
         """Generation helper using a pre-cropped image."""
@@ -297,18 +277,25 @@ class SlideOCRRefiner:
 
         raw = self._generate_content_from_crop(crop_bgr, self.cfg.ocr_prompt_strict)
         text = ocr_cleanup(raw)
+        # Reject common scene narration that the vision model emits on camera shots.
+        if re.match(
+            r"^(?:no[ _]slide\b|(?:the )?(?:image|video|frame|scene) (?:shows|depicts|features)\b|"
+            r"(?:a |the )(?:woman|man|person|speaker) (?:stands|is standing|is shown)\b)",
+            text, re.IGNORECASE,
+        ):
+            text = ""
         self._ocr_hash_cache[key] = text
         return text
 
     def _parse_tag(self, text: str, tag: str) -> str:
-        pattern = rf"\\[\\[\\s*{tag}\\s*_START\\s*\\]\\](.*?)\\[\\[\\s*{tag}\\s*_END\\s*\\]\\]"
+        pattern = rf"\[\[\s*{tag}\s*_START\s*\]\](.*?)\[\[\s*{tag}\s*_END\s*\]\]"
         match = re.search(pattern, text, re.DOTALL | re.IGNORECASE)
         return match.group(1).strip() if match else ""
 
     def _strip_tag_markers(self, text: str) -> str:
         if not text:
             return ""
-        cleaned = re.sub(r"\\[\\[\\s*[^\\]]+\\s*\\]\\]", "", text, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\[\[\s*[^\]]+\s*\]\]", "", text, flags=re.IGNORECASE)
         return normalize_text(cleaned)
 
     def _sharpness_score(self, frame_bgr: np.ndarray) -> float:
@@ -410,6 +397,8 @@ class SlideOCRRefiner:
                 top_k = max(1, int(self.cfg.top_k_ocr_frames))
                 for sharp, t, crop in candidates[:top_k]:
                     txt = self._strict_ocr_from_crop(crop)
+                    if not txt:
+                        continue
                     sc = ocr_quality_score(txt)
                     combined = sc + (self.cfg.sharpness_weight * np.log1p(sharp))
                     if combined > best_score:
@@ -419,6 +408,9 @@ class SlideOCRRefiner:
                         best_crop = crop
                         best_quality = sc
                         best_sharpness = sharp
+
+            if best_crop is None:
+                continue
 
             word_count = len(tokenize(best_text))
 
@@ -449,7 +441,7 @@ class SlideOCRRefiner:
                 w_edit=self.cfg.w_edit,
             )
 
-            if sim >= self.cfg.similarity_threshold:
+            if start <= float(current["end_time"]) and sim >= self.cfg.similarity_threshold:
                 current["end_time"] = seg_data["end_time"]
                 current["duration"] = float(current["end_time"]) - float(current["start_time"])
 
@@ -463,9 +455,6 @@ class SlideOCRRefiner:
                         "best_crop_img": best_crop,
                     })
 
-            elif word_count < self.cfg.min_word_count_for_slide:
-                current["end_time"] = seg_data["end_time"]
-                current["duration"] = float(current["end_time"]) - float(current["start_time"])
             else:
                 refined.append(current)
                 current = seg_data

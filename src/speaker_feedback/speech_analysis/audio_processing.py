@@ -490,9 +490,31 @@ class SpeechProcessingSubsystem:
         lang: str = "en",
         whisper_model_size: str = "small",
         intelligibility_segment_len: int = 10,
+        presenter_start_sec: float = 0.0,
     ):
         asr = AutomaticSpeechRecognition(video_path, lang, whisper_model_size)
         text, words, noise, segments_compact, segments_raw = asr.transcribe()
+
+        if presenter_start_sec > 0:
+            segments_raw = [
+                {
+                    **segment,
+                    "start": max(segment["start"], presenter_start_sec),
+                    "words": [word for word in segment.get("words", []) if word["start"] >= presenter_start_sec],
+                }
+                for segment in segments_raw if segment["end"] > presenter_start_sec
+            ]
+            segments_compact = [
+                {
+                    "start": segment["start"],
+                    "end": segment["end"],
+                    "text": " ".join(word["text"] for word in segment["words"] if word.get("text") != "[*]"),
+                }
+                for segment in segments_raw
+            ]
+            words = [word for word in words if word["start"] >= presenter_start_sec]
+            noise = [(max(start, presenter_start_sec), end) for start, end in noise if end > presenter_start_sec]
+            text = " ".join(segment["text"] for segment in segments_compact)
 
         self.segments = segments_compact
         self.segments_raw = segments_raw

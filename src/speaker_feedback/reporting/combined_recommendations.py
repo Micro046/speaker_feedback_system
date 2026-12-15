@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+from .evidence import prepare
+
 import asyncio
 import json
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from xml.sax.saxutils import escape
 
-from agents import Agent, OpenAIChatCompletionsModel, Runner, trace
+from agents import Agent, ModelSettings, OpenAIChatCompletionsModel, Runner, trace
 from dotenv import load_dotenv
 from openai import AsyncOpenAI
 from reportlab.lib import colors
@@ -25,7 +29,7 @@ from reportlab.platypus import (
 )
 
 OPEN_ROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-DEFAULT_MODEL_NAME = "nvidia/nemotron-3-nano-30b-a3b:free"
+DEFAULT_MODEL_NAME = "openrouter/free"
 
 
 def _load_open_router_model(model_name: str = DEFAULT_MODEL_NAME) -> OpenAIChatCompletionsModel:
@@ -47,6 +51,7 @@ You will receive JSON with:
      "slide_id": ...,
      "start_time": ...,
      "end_time": ...,
+     "context_only": {...},
      "ocr_text": "...",
      "description": "...",
      "layout": "...",
@@ -87,21 +92,6 @@ LAYOUT RULES (SECONDARY):
 Return ONLY valid JSON (no markdown) with this exact shape:
 
 {
-  "slide_id": <number or string>,
-  "start_time": <number or null>,
-  "end_time": <number or null>,
-  "ocr_excerpt": "<short excerpt or key terms (not full OCR)>",
-  "description_excerpt": "<short excerpt or key terms (not full description)>",
-  "speech_excerpt": "<short excerpt or key terms (not full speech)>",
-  "metrics": {
-    "jaccard": <number or null>,
-    "edit_ratio": <number or null>,
-    "wpm": <number or null>,
-    "intelligibility": <number or null>,
-    "noise_fraction": <number or null>,
-    "fillers": <number or null>,
-    "speech_coverage_ratio": <number or null>
-  },
   "alignment_assessment": "well_aligned" | "partially_aligned" | "not_aligned",
   "evidence": [ "<bullet>", "<bullet>" ],
   "layout_note": "<string or empty>",
@@ -109,7 +99,13 @@ Return ONLY valid JSON (no markdown) with this exact shape:
 }
 
 Constraints:
-- Keep excerpts short (1-2 lines). Never paste full OCR or full speech.
+- Refer to specific visible or spoken evidence in each suggestion. Give no suggestions if uncertain.
+- Context only helps interpret cuts. Never count it as assigned speech. Never infer an unfinished sentence at a cut.
+- Treat conflicting names or URLs as possible transcription errors. Do not infer pronunciation.
+- Narration may complement a diagram. Do not demand every label be read, suggest adding visible material, or infer omissions from lexical scores.
+- Jaccard measures word overlap and edit_ratio measures character-string similarity. Neither measures semantic alignment.
+- Speech coverage is the fraction of the slide interval covered by detected speech. It does not measure how much of the speech is represented on the slide.
+- Intelligibility is estimated from ASR confidence.
 - Do not invent numbers or fields. If missing, use null/empty.
 """
 
@@ -125,22 +121,11 @@ You will receive data for ONE SLIDE containing:
 YOUR GOAL:
 Analyze the physical delivery for this specific segment.
 
-INTERPRETATION RULES (CRITICAL):
-1. "Anger" or "Disgust" Detection: In presentation contexts, CV models often misclassify
-   concentration, squinting to read, or thinking as Anger/Disgust.
-   - If gaze is on Slides or Script AND emotion is Anger/Disgust, interpret as
-     intense concentration or straining to read. Advise them to relax their face.
-   - Do NOT accuse the user of being angry unless it is overwhelmingly obvious.
-
-2. Gaze:
-   - High Slides percent (>60) => reading off the screen (weak connection).
-   - High Script percent => reading notes (low confidence).
-   - High Audience/Center percent => good.
-
-3. Gestures:
-   - Open Palms = good (inviting).
-   - Arms Crossed = defensive/closed off.
-   - Low Pose Coverage = bad camera framing (user is cut off).
+INTERPRETATION RULES:
+- Use only cues provided with adequate coverage. Say "insufficient visibility" for missing cues.
+- Head direction is an estimate. Do not infer eye contact, reading, or confidence.
+- Describe facial expressions as model estimates. Do not infer the speaker's feelings.
+- Describe observed gestures. Do not infer personality, intent, or audience reaction.
 
 OUTPUT FORMAT:
 Return ONLY valid JSON:
@@ -175,6 +160,10 @@ def _build_content_agent(model: OpenAIChatCompletionsModel) -> Agent:
         name="content_alignment_agent",
         instructions=CONTENT_SLIDE_INSTRUCTION,
         model=model,
+        model_settings=ModelSettings(extra_body={
+            "reasoning": {"effort": "none"},
+            "response_format": {"type": "json_object"},
+        }),
     )
 
 
@@ -183,6 +172,10 @@ def _build_visual_agent(model: OpenAIChatCompletionsModel) -> Agent:
         name="visual_coach",
         instructions=VISUAL_COACH_INSTRUCTION,
         model=model,
+        model_settings=ModelSettings(extra_body={
+            "reasoning": {"effort": "none"},
+            "response_format": {"type": "json_object"},
+        }),
     )
 
 
@@ -237,11 +230,22 @@ async def _run_agent_with_retries(
         try:
             async with sem:
                 r = await Runner.run(agent, json.dumps(payload, ensure_ascii=False))
-            return json.loads(r.final_output)
+            result = json.loads(r.final_output)
+            if not isinstance(result, dict):
+                raise ValueError("Expected a JSON object from the report model")
+            return result
         except Exception as exc:
             if attempt >= (max_retries + 1):
                 return fallback_fn(exc)
             await asyncio.sleep(backoff_base_sec * attempt)
+
+
+def _source_excerpt(text: Optional[str], max_chars: int = 300) -> str:
+    text = " ".join((text or "").split())
+    if len(text) <= max_chars:
+        return text
+    preview = text[:max_chars]
+    return (preview.rsplit(" ", 1)[0] if " " in preview else preview) + "..."
 
 
 async def _analyze_content_slide(
@@ -262,6 +266,7 @@ async def _analyze_content_slide(
             "slide_id": slide.get("slide_id"),
             "start_time": slide.get("start_time"),
             "end_time": slide.get("end_time"),
+            "context_only": slide.get("context_only"),
             "ocr_text": slide.get("ocr_text"),
             "description": slide.get("description"),
             "layout": slide.get("layout"),
@@ -279,41 +284,55 @@ async def _analyze_content_slide(
     }
 
     def _fallback(exc: Exception) -> dict:
-        align = _extract_alignment_metrics(slide)
         return {
-            "slide_id": sid,
-            "start_time": slide.get("start_time"),
-            "end_time": slide.get("end_time"),
-            "ocr_excerpt": "",
-            "description_excerpt": "",
-            "speech_excerpt": "",
-            "metrics": {
-                "jaccard": align.get("jaccard"),
-                "edit_ratio": align.get("edit_ratio"),
-                "wpm": speech.get("wpm"),
-                "intelligibility": speech.get("intelligibility"),
-                "noise_fraction": speech.get("noise_fraction"),
-                "fillers": speech.get("filler_word_count"),
-                "speech_coverage_ratio": speech.get("speech_coverage_ratio"),
-            },
-            "alignment_assessment": "not_aligned",
-            "evidence": [
-                f"Slide analysis failed for slide_id={sid}: {repr(exc)}",
-            ],
+            "alignment_assessment": "unavailable",
+            "evidence": [f"Recommendations unavailable for slide {sid}."],
             "layout_note": "",
-            "recommendations": [
-                "Retry later, reduce concurrency, or switch to a model that follows strict JSON more reliably.",
-            ],
+            "recommendations": [],
         }
 
-    return await _run_agent_with_retries(
-        agent=agent,
-        payload=payload,
-        sem=sem,
-        max_retries=cfg.max_retries,
-        backoff_base_sec=cfg.backoff_base_sec,
-        fallback_fn=_fallback,
+    reason = slide.get("review_reason")
+    if reason:
+        result = {
+            "alignment_assessment": "unavailable",
+            "evidence": [reason],
+            "layout_note": "",
+            "recommendations": [],
+        }
+    else:
+        result = await _run_agent_with_retries(
+            agent=agent,
+            payload=payload,
+            sem=sem,
+            max_retries=cfg.max_retries,
+            backoff_base_sec=cfg.backoff_base_sec,
+            fallback_fn=_fallback,
+        )
+
+    description = slide.get("description") or ""
+    tagged_description = re.search(
+        r"\[\[DESC_START\]\](.*?)\[\[DESC_END\]\]", description, re.IGNORECASE | re.DOTALL
     )
+    if tagged_description:
+        description = tagged_description.group(1)
+
+    result.update(
+        slide_id=sid,
+        start_time=slide.get("start_time"),
+        end_time=slide.get("end_time"),
+        ocr_excerpt=_source_excerpt(slide.get("ocr_text")),
+        description_excerpt=_source_excerpt(description),
+        speech_excerpt=_source_excerpt(speech.get("speech_text")),
+        metrics={
+            **_extract_alignment_metrics(slide),
+            "wpm": speech.get("wpm"),
+            "intelligibility": speech.get("intelligibility"),
+            "noise_fraction": speech.get("noise_fraction"),
+            "fillers": speech.get("filler_word_count"),
+            "speech_coverage_ratio": speech.get("speech_coverage_ratio"),
+        },
+    )
+    return result
 
 
 async def generate_content_report(
@@ -333,19 +352,20 @@ async def generate_content_report(
     sem = asyncio.Semaphore(cfg.max_concurrency)
     tasks = [
         _analyze_content_slide(s, overall, derived, agent, sem, cfg)
-        for s in slides
+        for s in prepare(presentation_json)
     ]
     slide_results = await asyncio.gather(*tasks)
 
     return {
         "overall_statistics": compute_overall_statistics(presentation_json),
         "high_level_summary": [
-            f"Processed {len(slide_results)} slides using full speech segments and slide meaning (description + OCR support).",
+            f"Processed {len(slide_results)} candidate intervals. Evidence may be insufficient for coaching.",
             "Use each slide's Evidence section to see what matched and what did not, backed by alignment metrics when available.",
         ],
         "slides": slide_results,
         "patterns": [],
         "action_plan": [],
+        "unassigned_speech_count": len(presentation_json.get("unassigned_speech", [])),
     }
 
 
@@ -370,6 +390,13 @@ def _merge_visual_slide_data(visual_json: dict) -> List[dict]:
         emo_data = (events.get("emotion_by_slide", {}) or {}).get(sid, {}) or {}
         gest_data = (events.get("gesture_by_slide", {}) or {}).get(sid, {}) or {}
 
+        if not (gaze_data.get("data_quality") or {}).get("is_reliable", False):
+            gaze_data = {}
+        if not (gest_data.get("data_quality") or {}).get("is_reliable", False):
+            gest_data = {}
+        if (emo_data.get("valid_faces") or 0) < 3 or (emo_data.get("coverage_ratio") or 0) < 0.2:
+            emo_data = {}
+
         merged_slides.append(
             {
                 "slide_id": sid,
@@ -382,9 +409,9 @@ def _merge_visual_slide_data(visual_json: dict) -> List[dict]:
                     "distribution": emo_data.get("emotion_distribution", {}) or {},
                 },
                 "gesture": {
-                    "open_palms_pct": (gest_data.get("joint_statistics", {}) or {}).get("open_palms_pct", 0),
-                    "arms_crossed_pct": (gest_data.get("joint_statistics", {}) or {}).get("arms_crossed_pct", 0),
-                    "pose_coverage": gest_data.get("pose_coverage", 0),
+                    "open_palms_pct": (gest_data.get("joint_statistics", {}) or {}).get("open_palms_pct"),
+                    "arms_crossed_pct": (gest_data.get("joint_statistics", {}) or {}).get("arms_crossed_pct"),
+                    "pose_coverage": gest_data.get("pose_coverage"),
                 },
             }
         )
@@ -405,9 +432,7 @@ def _visual_summary(visual_json: dict) -> dict:
     focus_audience = (gaze_ov.get("focus_distribution", {}) or {}).get("audience", 0)
 
     emo_ov = (overall.get("emotion", {}) or {}).get("overall_stats", {}) or {}
-    top_emo = emo_ov.get("most_common_emotion", "Neutral")
-    if top_emo in {"Anger", "Disgust"}:
-        top_emo = f"{top_emo} (Likely Concentration)"
+    top_emo = emo_ov.get("most_common_emotion", "Insufficient visibility")
 
     return {
         "clothing_status": clothing_status,
@@ -605,6 +630,8 @@ def build_combined_pdf(content_report: dict, visual_report: dict, output_path: P
     stat_data.append(["Global intelligibility", _safe(stats.get("global_intelligibility"))])
     stat_data.append(["Global noise fraction", _safe(stats.get("global_noise_fraction"))])
     stat_data.append(["Total fillers", _safe(stats.get("total_fillers"))])
+    if "unassigned_speech_count" in content_report:
+        stat_data.append(["Unassigned speech units", str(content_report["unassigned_speech_count"])])
 
     stat_table = Table(stat_data, colWidths=[300, 150])
     stat_table.setStyle(
@@ -657,7 +684,7 @@ def build_combined_pdf(content_report: dict, visual_report: dict, output_path: P
             ("Description excerpt", slide.get("description_excerpt", "")),
             ("Speech excerpt", slide.get("speech_excerpt", "")),
         ]:
-            ref_rows.append([_fmt_paragraph(f"{key}:", ref_key_style), _fmt_paragraph(val or "not provided", ref_val_style)])
+            ref_rows.append([_fmt_paragraph(f"{key}:", ref_key_style), _fmt_paragraph(escape(val or "not provided"), ref_val_style)])
 
         ref_table = Table(ref_rows, colWidths=[80, 370])
         ref_table.setStyle(
@@ -728,17 +755,14 @@ def build_combined_pdf(content_report: dict, visual_report: dict, output_path: P
 
     summary_rows = [
         [_fmt_paragraph("<b>Executive Summary</b>", ParagraphStyle("VisualH2", parent=styles["Normal"], fontSize=14, textColor=color_blue, fontName="Helvetica-Bold"))],
-        [_fmt_paragraph(f"- Wardrobe Check: {summary.get('clothing_status', 'N/A')}", normal_style)],
-        [_fmt_paragraph(f"  - Note: {summary.get('clothing_desc', 'N/A')}", normal_style)],
-        [_fmt_paragraph(f"  - Advice: {summary.get('clothing_rec', 'N/A')}", normal_style)],
         [_fmt_paragraph(
-            "- Primary Focus: {slides:.1f}% on Slides vs {aud:.1f}% on Audience.".format(
+            "- Estimated head direction: {slides:.1f}% toward slides, {aud:.1f}% toward audience.".format(
                 slides=summary.get("focus_slides", 0.0),
                 aud=summary.get("focus_audience", 0.0),
             ),
             normal_style,
         )],
-        [_fmt_paragraph(f"- Dominant Expression: {summary.get('dominant_expression', 'N/A')}", normal_style)],
+        [_fmt_paragraph(f"- Estimated facial expression: {summary.get('dominant_expression', 'N/A')}", normal_style)],
     ]
     t_summary = Table(summary_rows, colWidths=[450])
     t_summary.setStyle(

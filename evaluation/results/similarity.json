@@ -1,0 +1,36 @@
+{
+  "train": [
+    {
+      "test_id": 29,
+      "test": "img-415-.jpg",
+      "neighbor": "img-424-.jpg",
+      "mae": 4.643880208333333
+    },
+    {
+      "test_id": 46,
+      "test": "img-485-.jpg",
+      "neighbor": "img-481-.jpg",
+      "mae": 2.8577473958333335
+    },
+    {
+      "test_id": 54,
+      "test": "img-15-.jpg",
+      "neighbor": "img-13-.jpg",
+      "mae": 2.8544921875
+    }
+  ],
+  "valid": [
+    {
+      "test_id": 29,
+      "test": "img-415-.jpg",
+      "neighbor": "img-416-.jpg",
+      "mae": 3.8715277777777777
+    },
+    {
+      "test_id": 43,
+      "test": "img-294-.jpg",
+      "neighbor": "img-308-.jpg",
+      "mae": 2.1493055555555554
+    }
+  ]
+}

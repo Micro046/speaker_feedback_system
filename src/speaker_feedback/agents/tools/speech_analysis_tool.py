@@ -15,6 +15,7 @@ def analyze_speech(
     language: str = "en",
     whisper_model_size: str = "small",
     intelligibility_segment_len: int = 10,
+    presenter_start_sec: float = 0.0,
 ) -> Dict:
     video_path = str(Path(video_path).resolve())
 
@@ -23,6 +24,7 @@ def analyze_speech(
         lang=language,
         whisper_model_size=whisper_model_size,
         intelligibility_segment_len=intelligibility_segment_len,
+        presenter_start_sec=presenter_start_sec,
     )
     return subsystem.run()
 
@@ -32,6 +34,7 @@ def analyze_speech_tool(
     language: str = "en",
     whisper_model_size: str = "small",
     intelligibility_segment_len: int = 10,
+    presenter_start_sec: float = 0.0,
 ) -> Dict:
     """Backwards-compatible alias used by the tool registry / notebooks."""
     return analyze_speech(
@@ -39,6 +42,7 @@ def analyze_speech_tool(
         language=language,
         whisper_model_size=whisper_model_size,
         intelligibility_segment_len=intelligibility_segment_len,
+        presenter_start_sec=presenter_start_sec,
     )
 
 

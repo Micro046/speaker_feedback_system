@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import math
 import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -14,12 +17,16 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 load_dotenv(PROJECT_ROOT / ".env", override=True)
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-DEFAULT_DETECTRON_MODEL_PATH = Path("/datasets/model_best/model_best.pth")
-DEFAULT_DETECTRON_CONFIG_PATH = Path("/notebooks/data/cache/my_custom_config.yaml")
+LOCAL_MODELS = PROJECT_ROOT / "data" / "models"
+DEFAULT_DETECTRON_MODEL_PATH = LOCAL_MODELS / "model_best.pth"
+DEFAULT_DETECTRON_CONFIG_PATH = LOCAL_MODELS / "my_custom_config.yaml"
+if not DEFAULT_DETECTRON_MODEL_PATH.is_file():
+    DEFAULT_DETECTRON_MODEL_PATH = Path("/datasets/model_best/model_best.pth")
+if not DEFAULT_DETECTRON_CONFIG_PATH.is_file():
+    DEFAULT_DETECTRON_CONFIG_PATH = Path("/notebooks/data/cache/my_custom_config.yaml")
 DEFAULT_OCR_MODEL_ID = "Qwen/Qwen2.5-VL-3B-Instruct"
 
 from emotiefflib.facial_analysis import EmotiEffLibRecognizer, get_model_list  # noqa: E402
-from speaker_feedback.agents.tools.clothing_tool import clothing_analysis_tool  # noqa: E402
 from speaker_feedback.agents.tools.face_cache_tools import build_face_cache_tool  # noqa: E402
 from speaker_feedback.agents.tools.gaze_tool import gaze_analysis_tool  # noqa: E402
 from speaker_feedback.agents.tools.emotion_tool import emotion_analysis_tool  # noqa: E402
@@ -31,7 +38,6 @@ from speaker_feedback.reporting.combined_recommendations import (  # noqa: E402
     VisualRunConfig,
     run_combined_recommendations,
 )
-from speaker_feedback.video_analysis.clothing_analysis import ClothesCLIP  # noqa: E402
 from speaker_feedback.video_analysis.gaze_analysis import GazeHeuristics, MediaPipeGazeDirection  # noqa: E402
 from speaker_feedback.video_analysis.gesture_analysis import (  # noqa: E402
     GestureHeuristics,
@@ -182,22 +188,36 @@ def _weighted_avg(
     return (total / weight) if weight > 0 else None
 
 
-def _text_for_interval(segments: List[dict], seg_start: float, seg_end: float, max_chars: int = 300) -> str:
-    parts = []
-    for seg in segments:
-        s = float(seg.get("start", 0.0))
-        e = float(seg.get("end", s))
-        if _overlap_sec(s, e, seg_start, seg_end) > 0:
-            parts.append(seg.get("text", "").strip())
-    text = " ".join([p for p in parts if p])
-    return text[:max_chars]
+def _assign_speech(speech_result: dict, slides: List[dict]) -> tuple[dict, list]:
+    """Assign each timestamped word once. Keep speech outside slides for review."""
+    words = [
+        word
+        for segment in speech_result.get("segments_raw", [])
+        for word in segment.get("words", [])
+        if word.get("text") and word["text"] != "[*]"
+    ]
+    if not words:
+        # Older payloads only contain utterances, so assign those once as units.
+        words = speech_result.get("segments", [])
+    intervals = sorted(slides, key=lambda slide: slide["start_time"])
+    assigned = {slide["slide_id"]: [] for slide in intervals}
+    unassigned = []
+    for word in words:
+        midpoint = (float(word["start"]) + float(word["end"])) / 2
+        for slide in intervals:
+            if slide["start_time"] <= midpoint < slide["end_time"]:
+                assigned[slide["slide_id"]].append(word)
+                break
+        else:
+            unassigned.append(word)
+    return assigned, unassigned
 
 
 def _count_occurrences(occ_list: List[dict], seg_start: float, seg_end: float) -> int:
     count = 0
     for occ in occ_list:
         t = float(occ.get("start", 0.0))
-        if seg_start <= t <= seg_end:
+        if seg_start <= t < seg_end:
             count += 1
     return count
 
@@ -222,16 +242,15 @@ def _clip_intervals(intervals: List[List[float]], seg_start: float, seg_end: flo
     return out
 
 
-def _token_set(text: str) -> set[str]:
+def _text_tokens(text: str) -> list[str]:
     import re
-    toks = re.findall(r"[A-Za-z0-9]+", (text or "").lower())
-    return set([t for t in toks if t])
+    return re.findall(r"[^\W_]+", (text or "").casefold())
 
 
 def _text_similarity(a: str, b: str) -> Dict[str, float]:
     from difflib import SequenceMatcher
-    ta = _token_set(a)
-    tb = _token_set(b)
+    ta = set(_text_tokens(a))
+    tb = set(_text_tokens(b))
     jaccard = (len(ta & tb) / len(ta | tb)) if (ta or tb) else 0.0
     edit = SequenceMatcher(None, (a or "").lower(), (b or "").lower()).ratio()
     return {
@@ -241,7 +260,7 @@ def _text_similarity(a: str, b: str) -> Dict[str, float]:
 
 
 def _text_word_count(text: str) -> int:
-    return len([t for t in _token_set(text)])
+    return len(_text_tokens(text))
 
 
 def _label_counts(frames: List[dict], key: str) -> Dict[str, int]:
@@ -272,12 +291,15 @@ def _build_payloads(
     fast_intervals = speech_result.get("speech_rate", {}).get("fast", [])
     low_intel_intervals = speech_result.get("intelligibility", {}).get("low_confidence_intervals", [])
 
+    slides = slide_result.get("segments", [])
+    assigned, unassigned = _assign_speech(speech_result, slides)
     per_slide = []
-    for s in slide_result.get("segments", []):
+    for s in slides:
         start = float(s.get("start_time", 0.0))
         end = float(s.get("end_time", start))
-        speech_full = _text_for_interval(speech_segments, start, end, max_chars=5000)
-        similarity = _text_similarity(s.get("ocr_text", ""), speech_full)
+        units = assigned[s["slide_id"]]
+        speech_full = " ".join(word["text"].strip() for word in units)
+        similarity = _text_similarity(s["ocr_text"], speech_full) if s.get("ocr_text") and speech_full else {}
         speech_word_count = _text_word_count(speech_full)
         ocr_word_count = int(s.get("ocr_word_count", 0))
         speech_overlap_sec = 0.0
@@ -285,7 +307,7 @@ def _build_payloads(
             seg_s = float(seg.get("start", 0.0))
             seg_e = float(seg.get("end", seg_s))
             speech_overlap_sec += _overlap_sec(seg_s, seg_e, start, end)
-        speech_coverage_ratio = (speech_overlap_sec / max(1e-6, end - start))
+        speech_coverage_ratio = min(1.0, speech_overlap_sec / max(1e-6, end - start))
         per_slide.append(
             {
                 "slide_id": s.get("slide_id"),
@@ -296,6 +318,7 @@ def _build_payloads(
                 "description": s.get("description", ""),
                 "layout": s.get("layout", ""),
                 "image_path": s.get("image_path"),
+                "slide_verified": bool(s.get("ocr_text") and s.get("image_path")),
                 "speech": {
                     "wpm": _weighted_avg(rate_windows, "wpm", "start", "end", start, end),
                     "intelligibility": _weighted_avg(intel_segments, "score", "start", "end", start, end),
@@ -314,8 +337,8 @@ def _build_payloads(
                         "background_noise": _clip_intervals(noise_intervals, start, end),
                     },
                     "filler_occurrences": {
-                        "words": [f for f in fillers_words if start <= float(f.get("start", 0.0)) <= end][:10],
-                        "phrases": [f for f in fillers_phrases if start <= float(f.get("start", 0.0)) <= end][:10],
+                        "words": [f for f in fillers_words if start <= float(f.get("start", 0.0)) < end][:10],
+                        "phrases": [f for f in fillers_phrases if start <= float(f.get("start", 0.0)) < end][:10],
                     },
                 },
                 "content_alignment": {
@@ -418,6 +441,7 @@ def _build_payloads(
             "slides": overall["slides"],
         },
         "slides": per_slide,
+        "unassigned_speech": unassigned,
         "derived_metrics": {
             "avg_slide_speech_similarity_jaccard": round(float(avg_jaccard), 3),
             "avg_slide_speech_similarity_edit": round(float(avg_edit), 3),
@@ -442,16 +466,19 @@ def _build_payloads(
     return content_report_payload, visual_report_payload
 
 
-def generate_report_pdf_from_video(video_path: str):
+def generate_report_pdf_from_video(video_path: str, presenter_start_sec: float | None = None):
     if not video_path:
         raise ValueError("Video file is required.")
+
+    presenter_start_sec = float(presenter_start_sec or 0)
+    if not math.isfinite(presenter_start_sec) or presenter_start_sec < 0:
+        raise ValueError("Presenter start must be a non-negative time in seconds.")
 
     log_lines: List[str] = []
     thresholds = load_thresholds(DEFAULT_THRESHOLDS_PATH)
     speech_cfg = thresholds["speech"]
     slides_cfg = thresholds["slides"]
     face_cache_cfg = thresholds["face_cache"]
-    clothing_cfg = thresholds["clothing"]
     gaze_cfg = thresholds["gaze"]
     emotion_cfg = thresholds["emotion"]
     gesture_cfg = thresholds["gesture"]
@@ -469,6 +496,7 @@ def generate_report_pdf_from_video(video_path: str):
         language=language,
         whisper_model_size=whisper_model_size,
         intelligibility_segment_len=speech_cfg["intelligibility_segment_len"],
+        presenter_start_sec=presenter_start_sec,
     )
 
     logs_text = _push_log(log_lines, "Step 2/7: Slide detection and OCR")
@@ -493,9 +521,14 @@ def generate_report_pdf_from_video(video_path: str):
 
     logs_text = _push_log(log_lines, "Step 3/7: Face cache")
     yield logs_text, None
+    visual_segments = [
+        {**segment, "start_time": max(float(segment["start_time"]), presenter_start_sec)}
+        for segment in slide_result.get("segments", [])
+        if float(segment["end_time"]) > presenter_start_sec
+    ]
     face_cache_out = build_face_cache_tool(
         video_path=video_path,
-        segments=slide_result.get("segments", []),
+        segments=visual_segments,
         per_slide_frames=face_cache_cfg["per_slide_frames"],
         batch_size=face_cache_cfg["face_batch_size"],
     )
@@ -506,24 +539,8 @@ def generate_report_pdf_from_video(video_path: str):
             "start_time": s.get("start_time"),
             "end_time": s.get("end_time"),
         }
-        for s in slide_result.get("segments", [])
+        for s in visual_segments
     }
-
-    logs_text = _push_log(log_lines, "Step 4/7: Clothing analysis")
-    yield logs_text, None
-    clip_local_only = True if OFFLINE_MODE else clothing_cfg["clip_local_files_only"]
-    clothing_classifier = ClothesCLIP(
-        model_name=clothing_cfg["clip_model_name"],
-        local_files_only=clip_local_only,
-    )
-    clothing_result = clothing_analysis_tool(
-        video_path=video_path,
-        slide_frame_mapping=face_cache_out.get("slide_frame_mapping", {}),
-        face_crops_cache=face_cache_out.get("face_crops_cache", {}),
-        clothing_classifier=clothing_classifier,
-        frames_per_slide_max=clothing_cfg["clothing_frames_per_slide_max"],
-        min_face_conf=clothing_cfg["clothing_min_face_conf"],
-    )
 
     logs_text = _push_log(log_lines, "Step 4/7: Gaze analysis")
     yield logs_text, None
@@ -604,7 +621,7 @@ def generate_report_pdf_from_video(video_path: str):
     content_payload, visual_payload = _build_payloads(
         speech_result=speech_result,
         slide_result=slide_result,
-        clothing_result=clothing_result,
+        clothing_result=None,
         gaze_result=gaze_result,
         emotion_result=emotion_result,
         gesture_result=gesture_result,
@@ -612,8 +629,13 @@ def generate_report_pdf_from_video(video_path: str):
 
     output_root = PROJECT_ROOT / "data" / "outputs" / "gradio"
     output_root.mkdir(parents=True, exist_ok=True)
-    run_dir = output_root / time.strftime("%Y%m%d_%H%M%S")
-    run_dir.mkdir(parents=True, exist_ok=True)
+    run_dir = Path(tempfile.mkdtemp(prefix=time.strftime("%Y%m%d_%H%M%S_"), dir=output_root))
+
+    for name, payload in (
+        ("content_report_payload.json", content_payload),
+        ("visual_report_payload.json", visual_payload),
+    ):
+        (run_dir / name).write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
     logs_text = _push_log(log_lines, "Step 6/7: LLM recommendations and PDF")
     yield logs_text, None
@@ -660,13 +682,14 @@ def build_app() -> gr.Blocks:
                     type="filepath",
                     elem_classes=["prism-upload"],
                 )
-                run_btn = gr.Button("Generate PRISM Report", elem_classes=["prism-primary"])
+                presenter_start = gr.Number(label="Presenter starts at (seconds)", value=0, minimum=0)
+            run_btn = gr.Button("Generate PRISM Report", elem_classes=["prism-primary"])
             with gr.Column(scale=1, elem_classes=["prism-panel", "prism-side"]):
                 gr.Markdown("### What happens next")
                 gr.Markdown(
                     """
                     <div class="prism-step">1) Speech + slide sync to align talking points.</div>
-                    <div class="prism-step">2) Gaze, gesture, emotion, clothing signals extracted.</div>
+                    <div class="prism-step">2) Head direction, gestures, and facial expressions analyzed.</div>
                     <div class="prism-step">3) Unified coaching PDF with slide-specific tips.</div>
                     """,
                 )
@@ -680,7 +703,7 @@ def build_app() -> gr.Blocks:
 
         run_btn.click(
             fn=generate_report_pdf_from_video,
-            inputs=[video_file],
+            inputs=[video_file, presenter_start],
             outputs=[log_out, pdf_out],
         )
 

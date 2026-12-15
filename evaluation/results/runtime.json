@@ -1,0 +1,65 @@
+{
+  "emily": {
+    "elapsed_sec": 661.3,
+    "stages_sec": {
+      "analyze_speech_tool": 44.9,
+      "detect_transitions_and_segments": 361.1,
+      "slide_extraction_tool": 579.7,
+      "build_face_cache_tool": 10.2,
+      "gaze_analysis_tool": 1.8,
+      "emotion_analysis_tool": 2.2,
+      "gesture_analysis_tool": 6.1
+    },
+    "report_sec": 15.5,
+    "intervals": 5,
+    "withheld": 3,
+    "content_failures": [],
+    "content_suggestions": 4,
+    "visual_failures": [],
+    "requests": 2,
+    "http_successes": 2,
+    "reported_usd": 0
+  },
+  "erik-hanberg": {
+    "elapsed_sec": 250.4,
+    "stages_sec": {
+      "analyze_speech_tool": 27.3,
+      "detect_transitions_and_segments": 219.7,
+      "slide_extraction_tool": 221.8,
+      "build_face_cache_tool": 0.4,
+      "gaze_analysis_tool": 0.1,
+      "emotion_analysis_tool": 0.1,
+      "gesture_analysis_tool": 0.1
+    },
+    "report_sec": 0.0,
+    "intervals": 0,
+    "withheld": 0,
+    "content_failures": [],
+    "content_suggestions": 0,
+    "visual_failures": [],
+    "requests": 0,
+    "http_successes": 0,
+    "reported_usd": 0
+  },
+  "schoolwiki": {
+    "elapsed_sec": 1617.5,
+    "stages_sec": {
+      "analyze_speech_tool": 41.1,
+      "detect_transitions_and_segments": 422.0,
+      "slide_extraction_tool": 1452.5,
+      "build_face_cache_tool": 46.8,
+      "gaze_analysis_tool": 2.3,
+      "emotion_analysis_tool": 2.7,
+      "gesture_analysis_tool": 56.1
+    },
+    "report_sec": 15.0,
+    "intervals": 24,
+    "withheld": 19,
+    "content_failures": [],
+    "content_suggestions": 14,
+    "visual_failures": [],
+    "requests": 5,
+    "http_successes": 5,
+    "reported_usd": 0
+  }
+}

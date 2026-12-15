@@ -1,0 +1,16 @@
+{
+  "duration_sec": 128.95833333333334,
+  "intervals": 0,
+  "assignment": {
+    "words": 343,
+    "assigned": 0,
+    "correct_including_offscreen": 343,
+    "visible_words": 0,
+    "correct_visible": 0,
+    "precision": null,
+    "recall": null,
+    "accuracy_including_offscreen": 1.0
+  },
+  "false_slide_intervals": 0,
+  "raw_changes": 0
+}
