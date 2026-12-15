@@ -7,6 +7,10 @@ def clean(value):
     return " ".join(text.split()) if any(c.isalnum() for c in text) else ""
 
 
+def name_conflict(speech, ocr):
+    return bool(re.search(r"(?i)\b(?:school\s*vicky|vicky data)\b", speech) and re.search(r"(?i)\b(?:school\s*wiki|wikidata)\b", ocr))
+
+
 def prepare(data):
     slides = data.get("slides", [])
     for i, source in enumerate(slides):
@@ -40,7 +44,7 @@ def prepare(data):
             reason = "Too little slide text to assess the visual. Check the original frame."
         elif end-start < 4 or len(speech.split()) < 7:
             reason = "Short fragment. Review the surrounding speech before judging alignment."
-        elif re.search(r"(?i)\b(?:school\s*vicky|vicky data)\b", speech) and re.search(r"(?i)\b(?:school\s*wiki|wikidata)\b", ocr):
+        elif name_conflict(speech, ocr):
             reason = "Possible name or domain transcription error. Check the audio before editing the slide."
         elif context.get("repeated_text") or context.get("after_cut") and speech.rstrip().endswith((",", " and", " or")):
             reason = "Speech may continue across a cut. Review adjacent words together."

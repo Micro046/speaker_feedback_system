@@ -44,17 +44,55 @@ def passages(words):
         yield group
 
 
+def screen_example(words, content):
+    """Look for a spoken list with a verified, shared heading and a concrete example."""
+    for slide in content.get("slides", []):
+        if slide.get("verification") != "accepted":
+            continue
+        group = [w for w in words if slide["start_time"] <= (w["start"]+w["end"])/2 < slide["end_time"]]
+        spoken = phrase(group)
+        match = re.search(r"\b(?:like|such as) (.{2,35}?), (.{2,35}?),", spoken, re.I)
+        if not match or len(spoken) > 215:
+            continue
+        screen = slide.get("ocr_excerpt", "").lower()
+        before = spoken[:match.start()].lower().split()
+        shared = next((" ".join(pair) for pair in zip(before, before[1:])
+                       if all(t.isalpha() and len(t) >= 4 for t in pair)
+                       and " ".join(pair) in screen), "")
+        if not shared:
+            continue
+        example = match[1].strip()
+        return dict(clip(group), headline="Show one example first",
+                    why=f"“{shared.capitalize()}” appears on screen and in your explanation. Start with one example so listeners have something concrete to look for.",
+                    example=f"Let’s look at one example of {shared}. [Pause] Start with {example}. What do you notice?",
+                    cue=f"Keep the screen still as you say “{example}”. Give people a moment to look, then explain one detail before moving on.",
+                    check="Can a listener name the first example and say why you chose it?")
+
+
 def choose_exercise(words):
     choices = []
     groups = list(passages(words))
     number = r"(?<![\w.])(?:\$)?\d[\d,]*(?:\.\d+)?\b"
     for index, group in enumerate(groups):
+        # Let the audience think before answering a short, explicit question.
+        if (3 <= len(group) <= 12 and phrase(group).endswith("?")
+                and index + 1 < len(groups) and 6 <= len(groups[index+1]) <= 27
+                and groups[index+1][0]["start"] - group[-1]["end"] <= 1.6
+                and phrase(groups[index+1]).endswith(".")
+                and len(phrase(group + groups[index+1])) <= 210):
+            answer = phrase(groups[index+1])
+            return dict(clip(group + groups[index+1]), headline="Give the question room",
+                        why="A question invites listeners to make a prediction. Let them form an answer before you give yours.",
+                        cue="Try a two-second pause after the question. Record a second version with a shorter pause and compare the two.",
+                        example=f"{phrase(group)}  [pause]  {answer}",
+                        check="Could a listener start forming an answer before hearing yours?")
         if len(group) < 6 or len(phrase(group)) > 225:
             continue
         if (re.search(number, phrase(group)) and len(group) <= 18
                 and phrase(group).endswith(".") and index + 1 < len(groups)):
             following = groups[index+1]
-            if len(following) >= 4 and len(phrase(group+following)) <= 215:
+            if (len(following) >= 4 and len(phrase(group+following)) <= 215
+                    and following[0]["start"] - group[-1]["end"] <= 1.6):
                 choices.append((8.6, group+following, len(group)))
         if len(group) > 28:
             continue
@@ -102,12 +140,13 @@ def find_excerpt(words, quote):
     raise ValueError(f"Transcript excerpt not found: {quote!r}")
 
 
-def replay_items(words, focus, content, visual):
+def replay_items(words, focus, content, visual, bounds=None):
     """Choose time-local prompts. Don't imply the last short sentence is the ending."""
     items = []
-    duration = words[-1]["end"] - words[0]["start"]
-    first_limit = words[0]["start"] + min(35, duration * .25)
-    last_limit = words[-1]["end"] - min(25, duration * .2)
+    start, end = bounds or (words[0]["start"], words[-1]["end"])
+    duration = end - start
+    first_limit = start + min(35, duration * .25)
+    last_limit = end - min(25, duration * .2)
     groups = list(passages(words))
 
     def add(group, title, cue):
@@ -122,7 +161,14 @@ def replay_items(words, focus, content, visual):
 
     # Choose a complete spoken thought containing the verified phrase. Slide boundaries
     # can split a sentence or a proper name, so never use a clipped slide as a quote.
-    for slide in content.get("slides", []):
+    def shared_words(slide):
+        pair = (slide.get("evidence") or [""])[0].split("” and transcript “")
+        if len(pair) != 2:
+            return 0
+        terms = [set(re.findall(r"\b[a-z]{4,}\b", side.lower())) for side in pair]
+        return len(terms[0] & terms[1])
+
+    for slide in sorted(content.get("slides", []), key=shared_words, reverse=True):
         if slide.get("verification") != "accepted" or not slide.get("recommendations"):
             continue
         evidence = (slide.get("evidence") or [""])[0]
@@ -131,12 +177,17 @@ def replay_items(words, focus, content, visual):
             continue
         screen, spoken = pair.groups()
         group = next((g for g in groups if g[-1]["end"] >= slide["start_time"]
-                      and g[0]["start"] <= slide["end_time"] and spoken in phrase(g)), None)
+                      and g[0]["start"] <= slide["end_time"] and (" " + spoken + " ") in (" " + phrase(g) + " ")), None)
         if group:
             cue = slide["recommendations"][0]
-            if len(screen.split()) > 6 or len(cue) > 190:
+            if screen.casefold() not in spoken.casefold() or len(screen.split()) > 6 or len(cue) > 190:
                 cue = (f"Freeze the screen at “{spoken}”. Point to the detail that helps explain it. "
                        "If there is no matching detail, try saying the line before showing the screen.")
+            # Shorten a noisy surrounding transcript to the exact verified phrase.
+            if screen.casefold() == spoken.casefold() and len(spoken.split()) >= 4:
+                excerpt = find_excerpt(group, spoken)
+                group = [w for w in group if excerpt["start"] <= w["start"] < excerpt["end"]]
+                cue = "Say this phrase once, then point to the matching text and give a concrete example. Ask a listener which detail they remember."
             add(group, "Connect speech and screen", cue)
             if items and items[-1]["title"] == "Connect speech and screen":
                 break
@@ -232,6 +283,16 @@ class Guide:
             self.text(top+12, item["title"], 16, "Helvetica-Bold", x=170, width=381, height=24)
             self.text(top+44, item["text"], 13, "Times-Italic", color=MUTED, height=52)
             self.text(top+103, item["cue"], 12.5, height=66)
+        if len(items) < 3:
+            top = 174 + len(items) * 193
+            self.box(44, top, 507, 1, RULE)
+            self.label(top+17, "After playback")
+            self.text(top+42, "What will you change on the next take?", 15, "Helvetica-Bold")
+            for offset in range(90, 710-int(top), 32):
+                self.box(44, top+offset, 507, .7, RULE)
+            if len(items) == 1:
+                self.box(44, top+159, 507, 36, "#FFFFFF")
+                self.text(top+163, "What did your listener remember?", 15, "Helvetica-Bold")
         self.box(44, 719, 507, 46, "#F9F2E4")
         self.text(732, "Keep one change per take so you can hear what helped.", 12, "Helvetica-Bold", x=60, width=475)
 
@@ -245,15 +306,28 @@ def render_guide(path: Path, content, visual, words, title="Presentation", notes
     if notes:
         focus, *items = [dict(item, **find_excerpt(words, item["quote"])) for item in notes]
     else:
-        focus = choose_exercise(words)
-        items = replay_items(words, focus, content, visual) if focus else []
+        # Exclude intervals with flagged name conflicts from rehearsal excerpts.
+        conflicts = [(s["start_time"], s["end_time"]) for s in content.get("slides", [])
+                     if any(e.startswith("Possible name or domain transcription error")
+                            for e in s.get("evidence", []))]
+        bounds = (words[0]["start"], words[-1]["end"]) if words else None
+        if conflicts:
+            # A conflicting name can recur on a slide with too little OCR to flag it.
+            from .evidence import name_conflict
+            screen_text = " ".join(s.get("ocr_excerpt", "") for s in content["slides"])
+            words = [w for group in passages(words)
+                     if not name_conflict(phrase(group), screen_text)
+                     and not any(a < group[-1]["end"] and b > group[0]["start"] for a, b in conflicts)
+                     for w in group]
+        focus = screen_example(words, content) or choose_exercise(words)
+        items = replay_items(words, focus, content, visual, bounds) if focus else []
     guide.frame(1, 2 if items else 1, bool(notes))
     if focus:
         guide.first(focus)
     else:
         guide.label(100, "Recording check")
-        guide.text(135, "No timed speech to review", 26, "Helvetica-Bold")
-        guide.text(205, "Play the recording and check that the microphone is audible. Check the presenter start time, then try a short recording before processing the full talk.", height=100)
+        guide.text(135, "Check the speech track", 26, "Helvetica-Bold")
+        guide.text(205, "No reliable timed excerpt was selected. Check the audio, presenter start time and transcript names against the recording before trying again.", height=100)
     if items:
         guide.pdf.showPage()
         guide.frame(2, 2, bool(notes))

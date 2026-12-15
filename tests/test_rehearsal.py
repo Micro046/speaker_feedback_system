@@ -45,3 +45,15 @@ def test_skip_greeting_and_avoid_reusing_focus():
 def test_pdf_handles_missing_and_unusual_text(tmp_path, transcript):
     out = render_guide(tmp_path/"report.pdf", {}, {}, timed(transcript), "<test>"*100)
     assert out.read_bytes().startswith(b"%PDF")
+
+
+def test_grounded_list_and_question():
+    from speaker_feedback.reporting.rehearsal import screen_example
+    words = timed("We collect creative works like stories, poems, paintings and illustrations.")
+    slide = dict(start_time=0, end_time=11, verification="accepted", ocr_excerpt="Student creative works")
+    assert "stories" in screen_example(words, {"slides": [slide]})["example"]
+    assert screen_example(words, {"slides": [dict(slide, verification="rejected")]}) is None
+    qa = timed("Why does it matter? It helps people find the nearest school.")
+    assert "matter?  [pause]" in choose_exercise(qa)["example"]
+    qa[4]["start"] += 20
+    assert "matter?  [pause]" not in choose_exercise(qa)["example"]
