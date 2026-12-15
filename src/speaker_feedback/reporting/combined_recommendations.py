@@ -198,11 +198,13 @@ async def _analyze_content_slide(
         },
     }
 
+    failure = object()
+
     def _fallback(exc: Exception) -> dict:
         return {
             "alignment_assessment": "unavailable",
             "evidence": [f"Recommendations unavailable for slide {sid}."],
-            "_failure": True,
+            "_failure": failure,
             "layout_note": "",
             "recommendations": [],
         }
@@ -225,7 +227,7 @@ async def _analyze_content_slide(
             fallback_fn=_fallback,
         )
 
-        if not result.pop("_failure", False):
+        if result.pop("_failure", None) is not failure:
             result = verify_coaching(slide, result)
         else:
             result["verification"] = "request_failed"
@@ -312,14 +314,13 @@ def _merge_visual_slide_data(visual_json: dict) -> List[dict]:
         gest_data = (events.get("gesture_by_slide", {}) or {}).get(sid, {}) or {}
 
         if not (gaze_data.get("data_quality") or {}).get("is_reliable", False):
-            gaze_data = {}
+            # A pose alone may come from an embedded photo.
+            continue
         if not (gest_data.get("data_quality") or {}).get("is_reliable", False):
             gest_data = {}
         if (emo_data.get("valid_faces") or 0) < 3 or (emo_data.get("coverage_ratio") or 0) < 0.2:
             emo_data = {}
 
-        if not gaze_data and not gest_data:
-            continue
         merged_slides.append(
             {
                 "slide_id": sid,
@@ -345,26 +346,16 @@ def _merge_visual_slide_data(visual_json: dict) -> List[dict]:
 def _visual_summary(visual_json: dict) -> dict:
     overall = visual_json.get("overall", {}) or {}
 
-    clothing = overall.get("clothing", {}) or {}
-    clothing_status = "Issue Detected" if not clothing.get("is_appropriate") else "Professional"
-    clothing_rec = clothing.get("recommendation", "No specific recommendation.")
-    clothing_desc = clothing.get("description", "N/A")
-
     gaze_ov = (overall.get("gaze", {}) or {}).get("overall_summary", {}) or {}
     focus_slides = (gaze_ov.get("focus_distribution", {}) or {}).get("slides", 0)
     focus_audience = (gaze_ov.get("focus_distribution", {}) or {}).get("audience", 0)
 
-    emo_ov = (overall.get("emotion", {}) or {}).get("overall_stats", {}) or {}
-    top_emo = emo_ov.get("most_common_emotion", "Insufficient visibility")
-
+    visible = bool(_merge_visual_slide_data(visual_json))
     return {
-        "clothing_status": clothing_status,
-        "clothing_desc": clothing_desc,
-        "clothing_rec": clothing_rec,
-        "gaze_available": bool(gaze_ov.get("valid_frames")),
+        "gaze_available": visible,
         "focus_slides": float(focus_slides),
         "focus_audience": float(focus_audience),
-        "dominant_expression": top_emo,
+
     }
 
 
@@ -679,7 +670,7 @@ def build_combined_pdf(content_report: dict, visual_report: dict, output_path: P
             ) if summary.get("gaze_available") else "Head direction unavailable.",
             normal_style,
         )],
-        [_fmt_paragraph(f"- Estimated facial expression: {summary.get('dominant_expression', 'N/A')}", normal_style)],
+
     ]
     t_summary = Table(summary_rows, colWidths=[450])
     t_summary.setStyle(

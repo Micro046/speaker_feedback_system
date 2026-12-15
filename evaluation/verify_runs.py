@@ -28,7 +28,7 @@ def verify(folder):
         if s['review_reason']:
             assert not r['recommendations'] and r['alignment_assessment']=='unavailable'
             holds+=1
-        elif r.get('alignment_assessment')=='unavailable':
+        elif r.get('alignment_assessment')=='unavailable' and r.get('verification') not in ('rejected','abstained'):
             failures.append(s['slide_id'])
         suggestions+=len(r.get('recommendations',[]))
         for field,source in [('ocr_excerpt',s['ocr_text']),('speech_excerpt',s['speech']['speech_text'])]:

@@ -8,7 +8,9 @@ Run from the repository root with the existing Mac environment. Local media, mod
 
 Run evaluation/check_dataset.py to check the folders. With PYTHONPATH=src, run evaluation/detector.py. The evaluation uses the supplied test partition once with model_best.pth and my_custom_config.yaml. Remove the saved prediction JSON only when intentionally repeating inference. The script remaps ground-truth annotation IDs to positive integers because COCO uses zero for unmatched predictions. It evaluates the Slide class, omitting the unused parent category. AP uses standard COCO box thresholds from 0.50 through 0.95, a 0.001 score floor and up to 100 detections per image. For the application operating point only the best box above 0.95 is kept. IoU uses floating-point coordinates, with zero for misses. A whole-frame prediction is a simple geometric baseline. The test set contains only positives. It cannot estimate performance on negative frames.
 
-## Video protocol
+## Baseline video protocol at commit e63c179
+
+These commands describe the frozen baseline. For the current branch, use the adaptive protocol below.
 
 Run the following in a fresh output directory. The runner resumes an interrupted run from local stage files if present. A resumed time is unsuitable for a full runtime comparison. It uses the existing .venv/prism-mlx environment, local Qwen2.5-VL 3B four-bit snapshot, Whisper small, Detectron2, and OpenRouter free routing. The runner limits concurrency to three per coach with one retry and skips visual generation without valid gaze frames. No paid fallback is configured.
 
@@ -35,3 +37,28 @@ Before detector scoring run evaluation/similarity.py. It compares each test fram
 Run evaluation/verify_runs.py with PYTHONPATH=src to validate evidence excerpts, abstentions, timings and API cost logs. Wall time spans the start of speech analysis through the completed PDF, excluding interpreter startup, authentication and downloads. Region detection is nested in slide extraction. Do not add the two durations. Runs use local model files but no cached stage outputs. Dataset downloads and diagnostic checks overlapped part of the batch. The first Emily attempt included the host due to a runner variable collision and was discarded. The corrected run checks the earliest word timestamp against the requested presenter start.
 
 If prior pilot folders are present, score.py evaluates the earlier interval rule with the same reference files and verifies whether the word text and timestamps match the fresh runs. These are paired engineering comparisons on development recordings. Any OCR error on an uncovered screen includes a localization failure and should not be attributed solely to the text reader.
+
+## Adaptive protocol
+
+Use the same detector checkpoint, local four-bit Qwen snapshot and Mac setup. Install rapidocr-onnxruntime 1.4.4 in the main environment. The optional English semantic cue uses [MiniLM](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41) with tokenizer.json and onnx/model_qint8_arm64.onnx placed together in data/models/minilm. Without the files, semantic similarity is omitted. A cosine is descriptive only. Text is truncated at 256 tokens per input. The embedded model does not decide whether the presenter made an error.
+
+The reference runs use the original three videos. Two further recordings were visually sampled before processing. The CSV timestamps approximate the centers of five- or ten-second sampling windows. Screen visibility counts presentation content, including a browser demonstration. A conference backdrop is negative. The new samples assess coverage only. They do not establish correct slide identity, OCR or transition accuracy.
+
+* [Using Wikidata via Entity Explosion to Navigate the Web](https://commons.wikimedia.org/wiki/File:WikimaniaKatowice_TobyHudson_UsingEntityExplosionToNavigateTheWeb.webm), Toby Hudson, Wikimania 2024, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Original WebM SHA-256 b9cc8abb78e4e1ae375ec4d1db6e4d54541f7680bf7d8d9215448a7cc2087719. Transcoded without trimming to H.264 and AAC, with a presenter inset and browser navigation.
+* [Age-Verification on Wikimedia Projects](https://commons.wikimedia.org/wiki/File:Wikimania_2023_-_Plenary_-_18_August_-_Lightning_Talk_-_Age-Verification_on_Wikimedia_Projects.webm), Dimi_z and Wikimedia Commons contributors, Wikimania 2023, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Stage view with branding. Transcoded without trimming.
+
+Use a fresh directory per recording. The verification utility rejects resumed timings. Local pickle files must be trusted. The Mac runner submits presentation evidence to OpenRouter's free route. Use public or cleared material.
+
+```sh
+export PATH="$PWD/.venv/bin:$PATH" PYTHONPATH="$PWD:$PWD/src" HF_HUB_OFFLINE=1
+for name in schoolwiki emily erik-hanberg entity-explosion wikimania-age-verification; do
+  dir="data/outputs/optimized/$name"
+  mkdir -p "$dir"
+  .venv/bin/python -u evaluation/run_mac.py "$name" > "$dir/run.log" 2>&1 || break
+  .venv/bin/python evaluation/compare_adaptive.py "$name" || break
+done
+```
+
+The adaptive path compares quarter-second grayscale thumbnails in fixed coordinates. A perceptual hash, pixel changes, global SSIM and a second observation filter unstable changes. These raw events include camera motion. The detector checks each scene in windows up to ten seconds, retaining the first box when successive boxes overlap sufficiently. A missing detection or confirmed cut resets reuse. The minimum scene length is two probes (0.5 s), overriding the older two-second minimum. Three crops compete by sharpness. Confidence and token count determine when to use Qwen after local OCR. Exact duplicate images can reuse text and descriptions. The speech and video stages overlap, so stage times cannot be summed. The timing comparison includes all configuration changes, not a causal breakdown by component.
+
+The content model proposes two spans and an exercise. A deterministic verifier checks that the spans occur in their respective sources. It supplies the exercise wording. The speech rule requires timestamp evidence and matching transcript counts for repeated hesitation sounds. The visual coach selects among exercises gated by the available measurements. A valid source span can still be irrelevant or misrecognized. The verifier does not establish usefulness.

@@ -36,3 +36,10 @@ def test_optional_semantic_cue(tmp_path):
     if related is None:
         pytest.skip("Optional MiniLM snapshot unavailable")
     assert related > similarity("Student drawings and poems","Heavy equipment at a construction site",folder)
+
+
+def test_static_pose_without_reliable_gaze_is_withheld():
+    from speaker_feedback.reporting.combined_recommendations import _merge_visual_slide_data, _visual_summary
+    data={"events":{"gesture_by_slide":{"1":{"pose_coverage":1,"data_quality":{"is_reliable":True}}}}}
+    assert not _merge_visual_slide_data(data)
+    assert not _visual_summary(data)["gaze_available"]

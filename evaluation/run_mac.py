@@ -14,7 +14,7 @@ from agents import OpenAIChatCompletionsModel, set_tracing_disabled
 root = Path.cwd()
 import sys
 name = sys.argv[1]
-presenter_start = {"emily":24.64, "schoolwiki":0, "erik-hanberg":0, "wikimania-age-verification":0}[name]
+presenter_start = {"emily":24.64, "schoolwiki":0, "erik-hanberg":0, "wikimania-age-verification":0, "entity-explosion":0}[name]
 out = root / "data/outputs/optimized" / name
 out.mkdir(exist_ok=True, parents=True)
 os.environ["PRISM_OCR_DEVICE"]="mlx"
