@@ -188,6 +188,7 @@ class SlideOCRRefiner:
             )
 
         self.processor = None
+        self._mlx = None
         self.model = None
         self._ocr_cache: Dict[int, Any] = {}
         self._ocr_hash_cache: Dict[str, str] = {}
@@ -212,6 +213,9 @@ class SlideOCRRefiner:
         self.model.eval()
 
     def unload(self):
+        if self._mlx is not None:
+            self._mlx.close()
+            self._mlx = None
         if self.model is not None:
             logger.info("Unloading OCR model")
             try:
@@ -242,6 +246,12 @@ class SlideOCRRefiner:
 
     def _generate_content_from_crop(self, crop_bgr: np.ndarray, prompt: str) -> str:
         """Generation helper using a pre-cropped image."""
+        from . import mlx_client
+
+        if mlx_client.enabled():
+            if self._mlx is None:
+                self._mlx = mlx_client.MLXClient()
+            return self._mlx.generate(crop_bgr, prompt)
         self._load_ocr_model()
         pil = Image.fromarray(cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2RGB))
 
@@ -340,30 +350,7 @@ class SlideOCRRefiner:
         if frame is None:
             return {"description": "", "key_takeaway": "", "layout": ""}
 
-        self._load_ocr_model()
-        # image_path is already cropped, so use directly
-        pil = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
-
-        conversation = [
-            {
-                "role": "user",
-                "content": [{"type": "image"}, {"type": "text", "text": self.cfg.desc_prompt}],
-            }
-        ]
-
-        prompt_text = self.processor.apply_chat_template(conversation, add_generation_prompt=True)
-        inputs = self.processor(
-            text=[prompt_text], images=[pil], padding=True, return_tensors="pt"
-        ).to(self.cfg.device)
-
-        with torch.inference_mode():
-            output_ids = self.model.generate(**inputs, max_new_tokens=512)
-
-        raw_output = self.processor.batch_decode(
-            [out[len(inp) :] for inp, out in zip(inputs.input_ids, output_ids)],
-            skip_special_tokens=True,
-        )[0]
-
+        raw_output = self._generate_content_from_crop(frame, self.cfg.desc_prompt)
         desc = self._parse_tag(raw_output, "DESC")
         take = self._parse_tag(raw_output, "TAKEAWAY")
         layout = self._parse_tag(raw_output, "LAYOUT")

@@ -2,7 +2,7 @@
 
 [Setup](setup.md) · [Evaluation](../evaluation/README.md) · [Project overview](../README.md)
 
-Start with [pipeline.py](../src/speaker_feedback/pipeline.py). Its `generate_report_pdf_from_video` generator yields progress updates and finishes with the path to the presenter guide. The web interface and the Mac evaluation runner use the same entry point.
+Start with [pipeline.py](../src/speaker_feedback/pipeline.py). Its `generate_report_pdf_from_video` generator yields progress updates and finishes with the path to the presenter guide. The web interface and the Mac evaluation runner use the same entry point. The optional focus callback shares the exact exercise used by the PDF with the interactive coaching card.
 
 ## Processing flow
 
@@ -30,6 +30,7 @@ In full mode, adaptive slide extraction overlaps with speech transcription. Each
 | Local paths and model options | [runtime.py](../src/speaker_feedback/config/runtime.py) and [thresholds.yml](../src/speaker_feedback/config/thresholds.yml) |
 | Audio decoding and word timestamps | [audio_processing.py](../src/speaker_feedback/speech_analysis/audio_processing.py) |
 | Transition candidates and repeated backdrops | [stability.py](../src/speaker_feedback/slide_analysis/stability.py) |
+| Apple Silicon OCR worker | [mlx_client.py](../src/speaker_feedback/slide_analysis/mlx_client.py) and [mlx_worker.py](../src/speaker_feedback/slide_analysis/mlx_worker.py) |
 | Read a slide and select its crop | [slide_refine_ocr.py](../src/speaker_feedback/slide_analysis/slide_refine_ocr.py) |
 | Connect model calls to the workflow | [visual_stages.py](../src/speaker_feedback/visual_stages.py) and [tool adapters](../src/speaker_feedback/agents/tools/) |
 | Measure gaze, expression or movement | [video_analysis](../src/speaker_feedback/video_analysis/) |

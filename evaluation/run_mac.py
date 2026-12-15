@@ -60,7 +60,6 @@ def main():
         torch.compiler.is_compiling = is_compiling
     from speaker_feedback.agents.tools import slide_ocr_tool
     from speaker_feedback.reporting import combined_recommendations as report
-    from speaker_feedback.slide_analysis import slide_refine_ocr
 
     def save_json(path, payload):
         path.write_text(
@@ -107,60 +106,6 @@ def main():
         "gesture_analysis_tool",
     ]:
         cache_stage(pipeline if stage_name == "analyze_speech_tool" else visual_stages, stage_name)
-
-    if os.environ.get("PRISM_OCR_DEVICE") == "mlx":
-        import subprocess
-
-        import cv2
-
-        def mlx_crop(self, frame, prompt):
-            started = time.monotonic()
-            if not getattr(self, "_worker", None):
-                self._worker = subprocess.Popen(
-                    [
-                        str(root / ".venv/prism-mlx/bin/python"),
-                        str(root / "evaluation/mlx_worker.py"),
-                    ],
-                    stdin=subprocess.PIPE,
-                    stdout=subprocess.PIPE,
-                    text=True,
-                )
-                if self._worker.stdout.readline().strip() != "ready":
-                    raise RuntimeError("MLX worker did not initialize")
-            image = out / "ocr-crop.png"
-            if not cv2.imwrite(str(image), frame):
-                raise RuntimeError("Could not save OCR crop")
-            self._worker.stdin.write(json.dumps({"image": str(image), "prompt": prompt}) + "\n")
-            self._worker.stdin.flush()
-            reply = json.loads(self._worker.stdout.readline())
-            if "error" in reply:
-                raise RuntimeError(reply["error"])
-            print(f"MLX OCR crop: {time.monotonic() - started:.1f}s", flush=True)
-            return reply["text"]
-
-        def mlx_rich(self, image_path):
-            image = cv2.imread(image_path)
-            if image is None:
-                return {"description": "", "key_takeaway": "", "layout": ""}
-            raw = mlx_crop(self, image, self.cfg.desc_prompt)
-            return {
-                "description": self._parse_tag(raw, "DESC") or self._strip_tag_markers(raw),
-                "key_takeaway": self._parse_tag(raw, "TAKEAWAY") or "",
-                "layout": self._parse_tag(raw, "LAYOUT") or self._strip_tag_markers(raw),
-            }
-
-        original_unload = slide_refine_ocr.SlideOCRRefiner.unload
-
-        def unload_worker(self):
-            if getattr(self, "_worker", None):
-                self._worker.stdin.close()
-                self._worker.wait()
-                self._worker = None
-            original_unload(self)
-
-        slide_refine_ocr.SlideOCRRefiner._generate_content_from_crop = mlx_crop
-        slide_refine_ocr.SlideOCRRefiner._rich_analysis = mlx_rich
-        slide_refine_ocr.SlideOCRRefiner.unload = unload_worker
 
     async def log_response(response):
         await response.aread()

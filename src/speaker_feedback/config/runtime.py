@@ -11,10 +11,6 @@ load_dotenv(PROJECT_ROOT / ".env", override=True)
 LOCAL_MODELS = PROJECT_ROOT / "data" / "models"
 DEFAULT_DETECTRON_MODEL_PATH = LOCAL_MODELS / "model_best.pth"
 DEFAULT_DETECTRON_CONFIG_PATH = LOCAL_MODELS / "my_custom_config.yaml"
-if not DEFAULT_DETECTRON_MODEL_PATH.is_file():
-    DEFAULT_DETECTRON_MODEL_PATH = Path("/datasets/model_best/model_best.pth")
-if not DEFAULT_DETECTRON_CONFIG_PATH.is_file():
-    DEFAULT_DETECTRON_CONFIG_PATH = Path("/notebooks/data/cache/my_custom_config.yaml")
 DEFAULT_OCR_MODEL_ID = "Qwen/Qwen2.5-VL-3B-Instruct"
 
 OFFLINE_MODE = os.getenv("SF_OFFLINE_MODE", "1") == "1"

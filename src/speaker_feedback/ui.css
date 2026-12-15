@@ -1,90 +1,82 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+/* System fonts and inline artwork keep the interface usable without a CDN. */
+:root, body, gradio-app, .gradio-container, .dark .gradio-container {
+  --body-background-fill:#f5f6f1; --body-text-color:#183834; --body-text-color-subdued:#526b64;
+  --background-fill-primary:#fff; --background-fill-secondary:#f4f7f4;
+  --block-background-fill:white; --input-background-fill:#fff; --input-background-fill-focus:#fff;
+  --block-label-text-color:#294743; --block-title-text-color:#183834;
+  --border-color-primary:#d9e3dd; --block-border-color:#d9e3dd; --color-accent:#0b705d;
+  --input-border-color:#ccdcd5; --input-text-color:#183834;
+  background:#f5f6f1!important; color:#183834; font-family:system-ui,sans-serif;
+}
+.gradio-container {max-width:1100px!important; margin:auto!important; padding:0 32px 36px!important}
+.brandbar, .wordmark, .tagline {display:flex; align-items:center}
+.brandbar {gap:18px; padding:23px 0; border-bottom:1px solid #d5dfd8}
+.wordmark {gap:9px; font-size:22px; font-weight:800; letter-spacing:2px; color:#133e37}
+.brandnote {font-size:14px; padding-left:18px; border-left:1px solid #c6d4cc; color:#47625c}
+.intro {padding:34px 0 14px}
+.intro h1 {font:500 clamp(36px,4.4vw,56px)/1.08 Georgia,serif!important; letter-spacing:-1.8px; color:#123c34!important; margin:0 0 11px!important}
+.intro p {font-size:17px!important; line-height:1.55; color:#506860!important; margin:0}
+#workspace {gap:24px; align-items:stretch}
+#recording, #coach {border-radius:22px; padding:28px; gap:14px; box-sizing:border-box}
+#recording {background:#fff; border:1px solid #dae3dc; box-shadow:0 4px 10px #193c3105}
+#coach {background:#103f39; border:1px solid #103f39; color:white; position:relative; overflow:hidden}
+#coach:before {content:""; position:absolute; width:275px; height:215px; right:-64px; top:-95px; transform:rotate(-22deg); background:repeating-radial-gradient(ellipse at center,transparent 0 9px,#6bbda429 10px 11px); border-radius:50%; pointer-events:none}
+#coach #exercise, #coach #exercise>div {background:transparent; border:none; overflow:visible}
+#recording .section-title {font-size:20px!important; font-weight:650; margin:0 0 3px; color:#183834}
+#recording .form, #settings, #settings>div, #settings .block {border:0!important; box-shadow:none; padding:0; background:transparent; overflow:visible}
+#dropzone {background:#f5faf7; border:1.5px dashed #91b5a8; border-radius:14px; box-shadow:none}
+#dropzone button {color:#125d50; border:none; font-weight:500}
+#dropzone:hover {background:#ebf6ef; border-color:#14725f}
+#dropzone svg {color:#15725f}
+.formats {font-size:12px;color:#5d7169; text-align:center;margin-top:-5px}
+#settings {margin-top:5px; gap:14px; align-items:flex-start}
+#settings label span, #settings legend {color:#28483f; font-size:13px;font-weight:600}
+#mode label {border-radius:9px; box-shadow:none; padding:9px 10px; background:white; border:1px solid #d1dfd8}
+#mode label:has(input:checked) {background:#e3f4eb; border-color:#6ea994}
+#mode input {accent-color:#086251}
+#mode input:checked {background-color:#086251;border-color:#086251}
+#start input {font-size:15px;color:#143e34; box-shadow:none;border:1px solid #cfdbd4; border-radius:9px; min-height:41px}
+#privacy p, #status p {font-size:13px;line-height:1.55;color:#526962}
+#status:empty {display:none}
+#status p {color:#126653; font-weight:600}
+#create, #cycle {border-radius:11px; font-size:15px; font-weight:600; box-shadow:none;text-shadow:none; min-height:48px; margin-top:auto}
+#create {background:#0a705e; color:#fff; border:1px solid #0a705e}
+#create:hover {background:#075547}
+#cycle {background:transparent; border:1px solid #669289; color:#e6faf1; min-height:41px}
+#cycle:hover {background:#23574e}
+.tip .tagline {justify-content:space-between; color:#afe4d2; text-transform:uppercase;font-size:11px;font-weight:650;letter-spacing:1.4px}
+.tip h2 {font:normal 31px/1.16 Georgia,serif!important; color:white!important; letter-spacing:-.6px; margin:23px 0 10px!important}
+.tip p {font-size:14px!important; line-height:1.6!important; color:#d5ebe2!important; margin:0 0 12px!important}
+.reading {background:#ffffff10; border-left:3px solid #eec174; padding:15px 17px;margin:19px 0;border-radius:0 12px 12px 0}
+.reading small {color:#f7cf8b; text-transform:uppercase;font-size:10px;font-weight:650;letter-spacing:1.3px}
+.tip blockquote {font:normal 19px/1.5 Georgia,serif; color:white; margin:7px 0 0; border:none; padding:0;overflow-wrap:anywhere}
+.beat {font:600 12px system-ui; white-space:nowrap; padding:3px 7px; color:#47320f; background:#f9d797; border-radius:6px; vertical-align:2px}
+.tip summary {font-weight:600;color:#e2f6eb; font-size:14px; cursor:pointer;padding:3px 0 10px}
+#help, #logs {background:transparent!important; border:none!important; border-bottom:1px solid #d4dfd8!important; border-radius:0; box-shadow:none}
+#help>button, #logs>button {color:#385d51!important; font-size:14px; padding:12px 0}
+#help p, #logs textarea {color:#29473e!important}
+#workspace :focus-visible {outline:3px solid #d59c40;outline-offset:3px}
+@media(max-width:760px){
+ body .gradio-container {padding:0 16px 24px!important}
+ #workspace {flex-direction:column;gap:16px}
+ #recording,#coach {width:100%;padding:20px;min-width:0!important}
+ .intro {padding:24px 0 4px}
+ .intro p {font-size:15px!important}
+ .brandbar {padding:16px 0;gap:12px}
+ .brandnote {padding-left:12px;font-size:13px}
+ .tip h2 {font-size:27px!important}
+}
 
-body {
-  background:
-    radial-gradient(900px 300px at 15% 0%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0)),
-    radial-gradient(800px 280px at 85% 10%, rgba(205, 231, 244, 0.6), rgba(255, 255, 255, 0)),
-    linear-gradient(135deg, #f7f5f0 0%, #e6eef5 100%);
-}
-.gradio-container {
-  background: transparent;
-  font-family: "Space Grotesk", system-ui, -apple-system, sans-serif;
-}
-.prism-hero {
-  padding: 24px 26px;
-  border-radius: 18px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(239, 246, 250, 0.92));
-  border: 1px solid rgba(34, 62, 81, 0.08);
-  box-shadow: 0 12px 30px rgba(36, 60, 78, 0.12);
-}
-.prism-title {
-  font-family: "Fraunces", "Times New Roman", serif;
-  font-size: 30px;
-  margin: 0 0 6px 0;
-  color: #1b2b38;
-}
-.prism-subtitle {
-  margin: 0;
-  color: #3c5466;
-  font-size: 15px;
-}
-.prism-badges {
-  display: flex;
-  gap: 8px;
-  margin-top: 14px;
-  flex-wrap: wrap;
-}
-.prism-badge {
-  padding: 6px 10px;
-  border-radius: 999px;
-  background: #122631;
-  color: #f3f7fa;
-  font-size: 12px;
-  letter-spacing: 0.3px;
-}
-.prism-grid {
-  margin-top: 18px;
-  gap: 14px;
-}
-.prism-panel {
-  background: rgba(255, 255, 255, 0.92);
-  border-radius: 16px;
-  border: 1px solid rgba(25, 40, 56, 0.08);
-  padding: 16px;
-  box-shadow: 0 8px 18px rgba(28, 45, 59, 0.08);
-}
-.prism-side h3 {
-  margin-top: 0;
-}
-.prism-step {
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: #f4f8fb;
-  border: 1px dashed rgba(38, 64, 82, 0.18);
-  font-size: 13px;
-  margin-bottom: 10px;
-}
-.prism-upload {
-  border-radius: 14px;
-}
-.prism-primary button {
-  background: linear-gradient(135deg, #1b2b38, #33506a);
-  border: none;
-  color: #f8fbff;
-  font-weight: 600;
-  border-radius: 999px;
-  padding: 10px 18px;
-  box-shadow: 0 10px 20px rgba(29, 48, 64, 0.24);
-}
-.prism-primary button:hover {
-  filter: brightness(1.05);
-}
-.prism-log textarea {
-  font-size: 12px;
-  background: #0f1d27;
-  color: #e5f1f7;
-}
-.prism-pdf iframe {
-  border-radius: 16px;
-  border: 1px solid rgba(20, 40, 55, 0.1);
-}
+.gradio-container .main.fillable {padding:0!important}
+.gradio-container .html-container {padding:0!important}
+#coach #exercise {border:0!important;box-shadow:none!important}
+#exercise .tagline span, #exercise details b {color:#b6e9d8!important}
+#exercise .reading blockquote {margin:6px 0 0!important; font-weight:400!important}
+#exercise .reading small {display:block}
+#recording #status:has(.prose:empty) {display:none}
+#recording #settings .form {gap:12px}
+#workspace #recording #dropzone {border-style:dashed!important}
+@media(max-width:760px){body .gradio-container .main.fillable {padding:0!important}}
+#coach details + details {margin-top:2px}
+#coach .tip summary {padding-bottom:7px}
+#coach .tip details p {overflow-wrap:anywhere}

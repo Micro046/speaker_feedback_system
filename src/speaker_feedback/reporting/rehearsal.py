@@ -431,7 +431,9 @@ def span(item):
     return timestamp(item["start"]) + " - " + timestamp(item["end"])
 
 
-def render_guide(path: Path, content, visual, words, title="Presentation", notes=None):
+def render_guide(
+    path: Path, content, visual, words, title="Presentation", notes=None, *, on_focus=None
+):
     guide = Guide(path, title)
     if notes:
         focus, *items = [dict(item, **find_excerpt(words, item["quote"])) for item in notes]
@@ -476,4 +478,6 @@ def render_guide(path: Path, content, visual, words, title="Presentation", notes
         guide.frame(2, 2, bool(notes))
         guide.replay(items)
     guide.pdf.save()
+    if on_focus is not None:
+        on_focus(focus)
     return path

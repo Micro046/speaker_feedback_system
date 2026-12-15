@@ -25,6 +25,11 @@ from .config.runtime import (
 
 
 def extract_slides(video_path, slides_cfg):
+    # The pinned Mac build of PyTorch predates the public compiler alias.
+    if not hasattr(torch.compiler, "is_compiling"):
+        from torch._dynamo import is_compiling
+
+        torch.compiler.is_compiling = is_compiling
     ocr_model_id = os.getenv("OCR_MODEL_ID", DEFAULT_OCR_MODEL_ID)
     detectron_model_path = resolve_path("DETECTRON_MODEL_PATH", DEFAULT_DETECTRON_MODEL_PATH)
     detectron_config_path = resolve_path("DETECTRON_CONFIG_PATH", DEFAULT_DETECTRON_CONFIG_PATH)

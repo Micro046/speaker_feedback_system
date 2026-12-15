@@ -450,6 +450,7 @@ async def run_combined_recommendations(
     visual_cfg: Optional[VisualRunConfig] = None,
     transcript_words=None,
     presentation_name="Presentation",
+    on_focus=None,
 ) -> dict:
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -472,7 +473,14 @@ async def run_combined_recommendations(
     if transcript_words is None:
         pdf_path = technical_path
     else:
-        render_guide(pdf_path, content_report, visual_report, transcript_words, presentation_name)
+        render_guide(
+            pdf_path,
+            content_report,
+            visual_report,
+            transcript_words,
+            presentation_name,
+            on_focus=on_focus,
+        )
 
     return {
         "content_report": content_report,

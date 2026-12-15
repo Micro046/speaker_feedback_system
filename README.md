@@ -4,38 +4,34 @@
 
 [Setup](docs/setup.md) · [Code guide](docs/code-guide.md) · [Five-video evaluation](evaluation/ADAPTIVE_RESULTS.md) · [Detector dataset](Slides_Dataset.md)
 
-## What a presenter sees
+![PRISM with a recording uploader and an interactive practice example](docs/prism.png)
 
-A rehearsal guide starts with the speaker’s own words. When there is enough evidence, a second page highlights up to three more moments to review.
+## Try PRISM
 
-> **Example from a research talk · 01:40–01:46**
->
-> “Then I captured over 20,000 hungry mosquitoes and let them feed on the card for a week before testing the cards for a virus.”
->
-> **Try it again**
->
-> Pause for one beat after “20,000 hungry mosquitoes.” Then finish the sentence.
->
-> **Check the result**
->
-> Can a listener repeat the number and explain what it measures?
+Use **Next example** to explore three sample passages without uploading anything. Open **Original sentence** and **How to practice** to compare the wording and try the exercise.
 
-## Run locally
+### On a Mac
 
-Use Python 3.11 and uv. For a fresh checkout on Apple Silicon, start with speech analysis.
+With [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, double-click **Start PRISM.command** in the project folder. Keep its Terminal window open. Press **Control-C** to stop. The launcher reuses the project environment when available.
 
-```bash
+### From a terminal
+
+For a fresh checkout with uv and Python 3.11, run these commands from the project folder.
+
+```sh
 uv venv --python 3.11
-uv pip install -r requirements/speech.txt
-.venv/bin/python gradio_app.py
+uv pip install -r requirements.txt
+.venv/bin/python gradio_app.py --open
 ```
 
-Open the local URL, upload a recording, set the presenter’s start time in seconds, and select **Generate PRISM Report**. The first transcription downloads Whisper weights if they are missing. If you already have the full environment, just run the last command.
+For Windows, see the [PowerShell instructions](docs/setup.md#windows). If you already have the project environment, run only the launch command.
+
+Upload a recording, set the start time to skip any host introduction, and select **Create rehearsal guide**. The first transcription downloads Whisper weights if needed. The coaching card and PDF use the same exercise.
 
 | Choose | Best for | Output |
 | --- | --- | --- |
 | **Speech only** | Talks without visible slides or a first local run | Rehearsal guide |
-| **[Full analysis](docs/setup.md#full-analysis)** | Slide presentations and screen demonstrations | Rehearsal guide, technical PDF and analysis JSON |
+| **[Speech + slides](docs/setup.md#full-analysis)** | Slide presentations and screen demonstrations | Rehearsal guide, technical PDF and analysis JSON |
 
 Speech-only analysis runs locally. Full analysis sends selected text and measurements to the OpenRouter free route. Use recordings cleared for that processing. Generated files stay under `data/outputs/gradio/<run>/`.
 

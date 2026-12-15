@@ -33,7 +33,11 @@ def _new_run_directory():
 
 
 def generate_report_pdf_from_video(
-    video_path: str, presenter_start_sec: float | None = None, speech_only: bool = False
+    video_path: str,
+    presenter_start_sec: float | None = None,
+    speech_only: bool = False,
+    *,
+    on_focus=None,
 ):
     if not video_path:
         raise ValueError("Video file is required.")
@@ -73,6 +77,7 @@ def generate_report_pdf_from_video(
             {},
             words_from_speech(speech),
             Path(video_path).stem.replace("_", " "),
+            on_focus=on_focus,
         )
         yield _push_log(log_lines, "Speech-only rehearsal guide ready"), str(guide)
         return
@@ -141,6 +146,7 @@ def generate_report_pdf_from_video(
             output_dir=run_dir,
             content_cfg=content_cfg,
             visual_cfg=visual_cfg,
+            on_focus=on_focus,
         )
     )
 
@@ -148,7 +154,9 @@ def generate_report_pdf_from_video(
     yield logs_text, results["paths"]["combined_pdf"]
 
 
-def report_downloads(video_path, presenter_start_sec, speech_only=False):
-    for log, guide in generate_report_pdf_from_video(video_path, presenter_start_sec, speech_only):
+def report_downloads(video_path, presenter_start_sec, speech_only=False, *, on_focus=None):
+    for log, guide in generate_report_pdf_from_video(
+        video_path, presenter_start_sec, speech_only, on_focus=on_focus
+    ):
         appendix = Path(guide).with_name("technical_report.pdf") if guide else None
         yield log, guide, str(appendix) if appendix and appendix.is_file() else None

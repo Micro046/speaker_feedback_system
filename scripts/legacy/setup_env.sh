@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Archived cloud-only bootstrap. It recreates /notebooks/.venv.
+if [[ "${PRISM_RECREATE_CLOUD_ENV:-}" != "1" ]]; then
+  echo "For local use see docs/setup.md. This archived script replaces the cloud environment."
+  exit 1
+fi
 cd /notebooks
 
 echo ">>> Setting up Python environment (uv + CUDA 12.1)"
@@ -36,7 +41,7 @@ uv pip install -U pip setuptools wheel ninja pybind11 \
 
 echo ">>> Installing requirements (excluding detectron2 first)"
 grep -vE '^\s*detectron2\s*@\s*git\+https://github\.com/facebookresearch/detectron2\.git\s*$' \
-  /notebooks/requirements.txt > /notebooks/requirements.no_d2.txt
+  /notebooks/requirements/cuda-legacy.txt > /notebooks/requirements.no_d2.txt
 
 uv pip install -r /notebooks/requirements.no_d2.txt \
   --index-url https://pypi.org/simple \
