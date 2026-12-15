@@ -415,6 +415,7 @@ class SlideOCRRefiner:
                 for sharp, t, crop in candidates[:top_k]:
                     txt = ""
                     source = "qwen"
+                    partial = ""
                     if self.cfg.adaptive:
                         from .local_ocr import recognize
                         key = self._hash_image(crop)
@@ -424,11 +425,20 @@ class SlideOCRRefiner:
                             except ImportError:
                                 fast_cache[key] = ("", 0)
                         raw, confidence = fast_cache[key]
-                        if confidence >= .88 and len(tokenize(raw)) >= 3 and not re.search(r"[A-Za-z]{18,}", raw):
-                            txt = ocr_cleanup(raw)
-                            source = "rapidocr"
+                        if confidence >= .88 and len(tokenize(raw)) >= 3:
+                            if re.search(r"[A-Za-z]{18,}", raw):
+                                # A fused token warrants a second read. If that read is
+                                # empty, salvage independent words from the first one.
+                                cleaned = re.sub(r"\S*[A-Za-z]{18,}\S*", " ", raw)
+                                if len(set(tokenize(cleaned))) >= 3:
+                                    partial = ocr_cleanup(cleaned)
+                            else:
+                                txt = ocr_cleanup(raw)
+                                source = "rapidocr"
                     if not txt:
                         txt = self._strict_ocr_from_crop(crop)
+                    if not txt and partial:
+                        txt, source = partial, "rapidocr_partial"
                     if not txt:
                         continue
                     sc = ocr_quality_score(txt)

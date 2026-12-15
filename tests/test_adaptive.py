@@ -46,3 +46,23 @@ def test_branding_needs_matching_bookends():
     body=dict(start_time=3,end_time=90,description="Results")
     assert remove_branding_bookends([first,body,last],93)==[dict(body,slide_id=1)]
     assert len(remove_branding_bookends([first,body,dict(last,description="Slide")],93))==3
+
+
+def test_fused_token_cannot_erase_an_otherwise_legible_screen(monkeypatch, tmp_path):
+    from speaker_feedback.slide_analysis import local_ocr
+    from speaker_feedback.slide_analysis.slide_refine_ocr import OCRRefineConfig, SlideOCRRefiner
+    path = str(tmp_path / 'page.mp4')
+    writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*'mp4v'), 8, (64, 64))
+    for _ in range(24):
+        writer.write(np.full((64,64,3), 110, np.uint8))
+    writer.release()
+    refiner = SlideOCRRefiner(None, OCRRefineConfig(adaptive=True))
+    monkeypatch.setattr(refiner, '_rich_analysis', lambda _: dict(description='', key_takeaway=''))
+    monkeypatch.setattr(refiner, '_strict_ocr_from_crop', lambda _: '')
+    monkeypatch.setattr(local_ocr, 'recognize', lambda _: ('page thewordsareallfusedtogether menu search help', .95))
+    rows = [dict(start_time=0, end_time=3, bbox_xyxy=[0,0,64,64])]
+    result, = refiner.refine_segments(path, rows)
+    assert result['ocr_backend'] == 'rapidocr_partial'
+    assert result['ocr_text'] == 'page menu search help'
+    monkeypatch.setattr(local_ocr, 'recognize', lambda _: ('page thewordsareallfusedtogether menu search help', .45))
+    assert refiner.refine_segments(path, rows) == []
