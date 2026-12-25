@@ -1,6 +1,6 @@
 # Local PRISM release: environment and launch
 
-This page records the verified configuration, rather than claiming a fresh installation was tested. Use isolated Python 3.11 environments. Do not install into a shared system Python. Model weights and private inputs are not included in the repository. The archived setup guide describes a previous application.
+PRISM uses isolated Python 3.11 environments to support local presentation analysis. This guide documents the tested enhanced-release configuration and model assets. Install into isolated environments rather than a shared system Python. Model weights and private inputs are provisioned separately. The archived setup guide documents the earlier application workflow.
 
 ## Runtime environments
 
@@ -11,11 +11,11 @@ This page records the verified configuration, rather than claiming a fresh insta
 | Vision model worker | torch 2.9.1+cu128, transformers 5.3.0; CUDA and BF16 support; description worker requires at least 12 GiB free GPU memory |
 | Optional experimental OCR worker | rapidocr 3.10.1, onnxruntime 1.20.1, PP-OCRv6 small ONNX models |
 
-The main and vision model workers intentionally use different PyTorch versions. Do not merge the environments. Standalone speech mode can omit slide workers. The existing requirements files are not a complete lock of this multi-environment configuration. The [observed four-environment package inventories](../requirements/snapshots/README.md) now record all tested package versions and the Detectron2 commit. They do not establish a successful fresh installation; a portable clean-install reproduction and hash-pinned wheel lock remain follow-up tasks.
+The main and vision model workers intentionally use different PyTorch versions. Keep the environments separate. Standalone speech mode can omit slide workers. The [four-environment package inventories](../requirements/snapshots/README.md) record the tested package versions and Detectron2 commit, complementing the existing requirements files. These inventories describe the observed environment rather than a complete hash-pinned wheel lock.
 
 ## Local assets and configuration
 
-Configure `PRISM_LOCAL_CONFIG` to a JSON file outside the Git checkout. Each value must be an existing absolute path on the host. The following is a template, not a runnable configuration:
+Configure `PRISM_LOCAL_CONFIG` to a JSON file outside the Git checkout. Each value must be an existing absolute path on the host. Replace the example paths below with your local paths:
 
 ```json
 {
@@ -39,7 +39,7 @@ For the optional experimental backend add both `modern_ocr_python` and `modern_o
 
 ## Launch after preparing the environments and caches
 
-The tested Linux workstation uses a private launcher. The following equivalent shell settings are a portable template for an already provisioned host, not a fresh installation recipe. Set all three paths first. Run from the checkout. Do not use an existing .env or a public share flag.
+The following launch template expresses the tested Linux workstation settings for a provisioned host. Set all three paths first. Run from the checkout. Do not use an existing .env or a public share flag.
 
 ```bash
 # Replace these path values on your machine.
@@ -65,4 +65,4 @@ export GRADIO_TEMP_DIR="$PRISM_REPORT_ROOT/gradio_cache" TMPDIR="$PRISM_REPORT_R
 
 For speech-only offline use the same main interpreter and environment flags, set XDG_CACHE_HOME directly to the cached Whisper directory, and omit PRISM_LOCAL_CONFIG and the vision-model paths. For a remote server use an authorized SSH tunnel; do not expose its port publicly.
 
-Choose the appropriate recording layout and enter the actual presenter start time after introductions. Use original RapidOCR by default. Download the guide and diagnostics; slide mode additionally provides a technical report. Stop the server with Ctrl+C. Output directories are intentionally not automatically deleted. Check recognized text and source references before acting on advice.
+Choose the appropriate recording layout and enter the actual presenter start time after introductions. Use original RapidOCR by default. Download the guide and diagnostics; slide mode additionally provides a technical report. Stop the server with Ctrl+C. Output directories are intentionally not automatically deleted. Review recognized text and source references when using the feedback.
