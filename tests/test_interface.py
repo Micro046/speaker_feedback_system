@@ -33,12 +33,16 @@ def test_missing_key_keeps_local_mode(monkeypatch):
 
 def test_preview_and_pdf_select_same_passage(monkeypatch, tmp_path):
     from speaker_feedback import pipeline
+    from speaker_feedback.reporting.coaching_release import adapter
+    import numpy as np
+    import json
 
-    words = [dict(text=t, start=i, end=i + 1) for i, t in enumerate(ui.SAMPLES[0].split())]
-    monkeypatch.setattr(
-        pipeline, "analyze_speech_tool", lambda **kw: {"segments_raw": [{"words": words}]}
-    )
+    words = [dict(text=t, start=i, end=i + 1,confidence=.95) for i, t in enumerate(ui.SAMPLES[0].split())]
+    duration=float(len(words)+1)
+    monkeypatch.setattr(adapter,"audio_levels",lambda *a:(np.zeros(int(duration*50)),duration))
+    monkeypatch.setattr(pipeline, "analyze_speech_tool", lambda **kw: {"video_duration_sec":duration,"segments_raw": [{"words": words}]})
     monkeypatch.setattr(pipeline, "_new_run_directory", lambda: tmp_path)
-    status, _, card, _, guide, technical = list(ui.analyze("talk.mp4", 0, ui.SPEECH))[-1]
-    assert "Guide ready" in status and choose_exercise(words)["headline"] in card
-    assert guide["visible"] and not technical["visible"]
+    status, _, card, _, guide, technical, diagnostics = list(ui.analyze("talk.mp4", 0, ui.SPEECH))[-1]
+    p=json.loads((tmp_path/"coaching_evidence.json").read_text())
+    assert "Guide ready" in status and card==ui.coaching_card(adapter.focus_from_plan(p))
+    assert guide["visible"] and diagnostics["visible"] and not technical["visible"]

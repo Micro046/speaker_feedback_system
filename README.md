@@ -1,70 +1,41 @@
-# PRISM
+# PRISM — Presentation rehearsal coach
 
-**Turn a recorded presentation into a rehearsal plan.** PRISM finds a passage to replay, suggests one change to try, and gives the speaker a way to check whether the next take is clearer.
+PRISM turns a recorded talk into timestamped, evidence-led rehearsal exercises. It supports English speech-only analysis and, with the configured local models, English speech with slides. It does not require a paid API for these local workflows.
 
-[Setup](docs/setup.md) · [Code guide](docs/code-guide.md) · [Five-video evaluation](evaluation/ADAPTIVE_RESULTS.md) · [Detector dataset](Slides_Dataset.md)
+[Local release setup](docs/local-release.md) · [Evaluation results and limitations](evaluation/RELEASE_RESULTS.md) · [Detector dataset](Slides_Dataset.md) · [Detector reproducibility notebook](notebooks/detector_reproducibility.ipynb)
 
-![PRISM with a recording uploader and an interactive practice example](docs/prism.png)
+## Public example
 
-## Quick start
+[See the generated rehearsal guide, diagnostics and technical report for an English Wikimedia talk](examples/english-wikimania/README.md). The complete 335-second recording took 284.84 seconds to process on the RTX 4090. The example is illustrative, not an independent effectiveness assessment.
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [download or clone the project](docs/setup.md#get-the-project). Open a terminal in the extracted project folder. The default speech analysis runs locally on a CPU without an API key.
+## What the application produces
 
-Run these commands once to install the dependencies.
+- **Rehearsal guide:** prioritized, chronological exercises based on recognized speech and available slide evidence. Compare a second take with the original. The app can withhold a suggestion when evidence is insufficient.
+- **Coaching diagnostics:** timing, recognized speech and evidence coverage for review.
+- **Technical report:** in speech + slides mode, candidate intervals, representative images, OCR, independent image-based descriptions (when available), and temporally assigned speech.
 
-```sh
-uv venv --python 3.11
-uv pip install -r requirements.txt
-```
+OCR, visual descriptions and speech are separate sources. Automatically recognized text and visual descriptions may be wrong. The exercises are practice opportunities, not validated diagnoses of presenter skill or audience response.
 
-Start the app with the same command on Windows, Linux or macOS.
+## Run the local release
 
-```sh
-uv run --no-project python gradio_app.py --open
-```
+See the [setup guide](docs/local-release.md) and [observed environment inventories](requirements/snapshots/README.md) for the tested Linux configuration, local model assets, and launching safely. Speech-only mode does not require a slide detector or vision-language model. Mixed-camera, slide-only and fixed-screen viewport modes are available in the configured slide workflow. Original RapidOCR is the default; the enhanced hybrid backend is experimental.
 
-Keep the terminal open while using PRISM. Press **Ctrl+C** to stop it. See the [setup guide](docs/setup.md) for platform-specific instructions and testing status.
+The current release was tested on Linux with an RTX 4090. A fresh installation on a different computer has not yet been verified. The earlier setup and legacy remote workflow are retained for historical reference, not claimed as tested release installation paths.
 
-## Your first rehearsal
+## Evaluation
 
-Select **Next example** to explore a sample without uploading a video. Open **Original sentence** and **How to practice** to compare the wording and try the exercise.
+The [release results](evaluation/RELEASE_RESULTS.md) report the detector frame-level audit, held-out slide visibility and timing, exact-frame OCR, temporal speech assignment and measured runtimes. Detector AP does not establish unseen-recording performance. The enhanced OCR did worse than original OCR on the readable English held-out frames; it remains optional. Russian component tests are not validation of Russian coaching. Presenter usefulness has not been independently established.
 
-Upload a recording, set the start time to skip any host introduction, and select **Create rehearsal guide**. The first transcription downloads Whisper weights if needed. The coaching card and PDF use the same exercise.
+Earlier results and workflow: [historical evaluation](evaluation/ADAPTIVE_RESULTS.md), [historical setup](docs/setup.md), [historical code guide](docs/code-guide.md). [Earlier prototype demo](https://www.youtube.com/watch?v=7pFJXnWfZ_c) does not show the current release.
 
-| Choose | Best for | Output |
-| --- | --- | --- |
-| **Speech only** | Talks without visible slides or a first local run | Rehearsal guide |
-| **[Speech + slides](docs/setup.md#full-analysis)** | Slide presentations and screen demonstrations | Rehearsal guide, technical PDF and analysis JSON |
+## Privacy
 
-Speech-only analysis runs locally. Full analysis sends selected text and measurements to the OpenRouter free route. Use recordings cleared for that processing. Generated files stay under `data/outputs/gradio/<run>/`.
-
-## How to read the PDF
-
-1. **Replay the timestamped excerpt.** Check the transcript against the recording, especially names and figures.
-2. **Keep what works.** Look for a specific feature worth preserving, such as a question or a concrete example. When the evidence is limited, the guide gives you a listening prompt instead.
-3. **Try one change.** Record a second take using the cue or fill in the practice template in your own words.
-4. **Compare both takes.** Ask a listener what they remember. When additional excerpts are available, the second page suggests other moments to review.
-
-The guide samples individual moments. It cannot determine how an audience actually responded or grade the whole talk.
-
-## Explore the project
-
-| Goal | Start here |
-| --- | --- |
-| Follow a video through the code | [Pipeline walkthrough](docs/code-guide.md) |
-| Understand the slide detector | [Dataset and split](Slides_Dataset.md) · [Checkpoint audit](notebooks/detector_training_audit.ipynb) |
-| Check reported numbers | [Results and limitations](evaluation/ADAPTIVE_RESULTS.md) · [Reproduction instructions](evaluation/README.md) |
-| Test the code | [Development checks](docs/code-guide.md#development-checks) |
-| Watch the original prototype | [Earlier demo video](https://www.youtube.com/watch?v=7pFJXnWfZ_c) · The current reports have changed. |
-
-## What the evaluation shows
-
-On Schoolwiki, the timed adaptive run matched 23 of 27 screen changes within one second, with no extra changes. The baseline matched 14 and added nine. Camera motion against a repeating conference backdrop remained a major failure case. The [evaluation](evaluation/ADAPTIVE_RESULTS.md) separates timed runs from later diagnostic replays.
-
-Check transcript names and suggested exercises against the recording. Whether presenters find the feedback useful remains an [open evaluation question](evaluation/PRESENTER_PILOT.md).
+Use recordings you have permission to process. The release launcher is intended for localhost, with local model caches and reports outside the Git checkout. Uploads and outputs remain on the host until removed. Do not expose an unprotected server or publish private reports.
 
 ## Credits
 
 Hassan Iftikhar and Ali Arshad, supervised by Andrey Savchenko (Sber AI Lab).
+
+Slide region detection uses [Detectron2](https://github.com/facebookresearch/detectron2) (Wu, Kirillov, Massa, Lo and Girshick, 2019); tested revision `120de07ce38535a4ad7de8b0d88112a6d4f693c5`. Other components include Whisper, RapidOCR, SigLIP 2 and Qwen3.5.
 
 [Apache License 2.0](LICENSE)

@@ -1,3 +1,5 @@
+> Historical documentation for the earlier workflow. For the local release see [current setup](../docs/local-release.md) and [release evaluation](../evaluation/RELEASE_RESULTS.md).
+
 # Evaluate PRISM
 
 [Current results](ADAPTIVE_RESULTS.md) · [Baseline results](RESULTS.md) · [Reference labels](references/) · [Presenter study plan](PRESENTER_PILOT.md)

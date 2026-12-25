@@ -1,0 +1,39 @@
+{
+  "video": "English_Presentation_How_generative_AI_changes.webm",
+  "duration_sec": 335.0,
+  "presenter_start_sec": 40,
+  "recognized_units": 712,
+  "raw_candidates": 19,
+  "forwarded_candidates": 12,
+  "assigned": 712,
+  "unassigned": 0,
+  "ocr_available": 12,
+  "descriptions_generated": 8,
+  "coaching_items": 6,
+  "priority_items": 3,
+  "pipeline_seconds": {
+    "slides_including_ocr": 28.01685604918748,
+    "description_including_worker": 245.4842978687957,
+    "asr": 8.490741131827235,
+    "pdf": 2.1150748394429684,
+    "total": 284.19327545072883
+  },
+  "callback_wall_sec": 284.83521451894194,
+  "ui_preview_matches_plan": true,
+  "word_conservation": true,
+  "pdfs": {
+    "presentation_feedback_report.pdf": {
+      "bytes": 2662411,
+      "sha256": "3bfd1e1ff26808efbf2ec70c457077d28e05c7645ac99b6a43f012ed4d78d96f"
+    },
+    "technical_report.pdf": {
+      "bytes": 10262668,
+      "sha256": "1defd97e729a556ea2e21c0fa51e71aa1a85f89110e497a76885957cd7a9d3dc"
+    },
+    "coaching_diagnostics.pdf": {
+      "bytes": 47829,
+      "sha256": "018821bc667fefabcd0cd289752153784daedef306e306b39342d37390ef4eb6"
+    }
+  },
+  "scope": "Public example; previously evaluated recording, not independent coaching effectiveness evaluation."
+}

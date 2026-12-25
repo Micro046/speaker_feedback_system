@@ -1,0 +1,14 @@
+event,previous_screen_id,next_screen_id,next_screen_description,draft_window_start_sec,draft_window_end_sec,verified_time_sec,notes
+visibility_start,none,RU01,Википроекты,0,0,0,Visible at first sampled frame; confirm at start
+change,RU01,RU02,Почему википроекты,10,15,12,Brief preview around 5 s and return; verify if meaningful changes missed
+change,RU02,RU03,Нынешнее состояние,90,95,93,
+change,RU03,RU04,Предложение по порталам — text,243.5,244,244,"Scroll preview earlier; verify first dominant page, bracket may need expanding"
+change,RU04,RU05,Предложение по порталам — before/after,287,290,290,Distinct page despite same title
+change,RU05,RU06,Дизайн,305,310,310,
+change,RU06,RU07,Стандарты,362,362.5,362.5,"Scroll preview around 350–360; verify dominance, expand if needed"
+change,RU07,RU08,Устаревание информации,412,412.5,412.5,
+change,RU08,RU09,Отсутствие информации,480,485,483,"Preview around 470, then return; verify whether new page was dominant earlier"
+change,RU09,RU10,Коммуникация и СВП,514,515.5,515.5,
+change,RU10,RU11,Сколько времени потребуется?,570,575,572,
+change,RU11,RU12,Идеальный итог,628,628.5,628.5,
+visibility_end,RU12,none,End of recording,652,652,652,Last sampled image shows slide; confirm end

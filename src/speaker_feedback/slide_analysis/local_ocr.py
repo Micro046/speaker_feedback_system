@@ -12,6 +12,10 @@ def engine():
 
 def recognize(frame):
     lines, _ = engine()(frame, use_cls=False)
+    return format_lines(frame, lines)
+
+
+def format_lines(frame, lines):
     if not lines:
         return "", 0.0
     confidence = sum(float(c) for _, _, c in lines) / len(lines)

@@ -516,6 +516,7 @@ class SpeechProcessingSubsystem:
         self.text = text
         self.words = words
         self.noise = noise
+        self.recording_duration_sec = float(asr.duration)
         self.wav_path = asr.audio_path
         self.seg_len = intelligibility_segment_len
 
@@ -534,6 +535,7 @@ class SpeechProcessingSubsystem:
         intel = IntelligibilityFromASR(self.segments_raw).compute()
 
         return {
+            "video_duration_sec": self.recording_duration_sec,
             "transcription": self.text,
             "segments": self.segments,  # compact for alignment
             "segments_raw": self.segments_raw,  # full whisper segments for confidence later

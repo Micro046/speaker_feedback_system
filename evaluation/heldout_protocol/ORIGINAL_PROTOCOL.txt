@@ -1,0 +1,38 @@
+PRISM Phase 0.12D — Frozen held-out visual and temporal alignment evaluation
+
+The reference data are now frozen, human-verified after an AI-assisted draft.
+Excel's damaged Russian Unicode has been restored from the original, confirmed
+unchanged draft. The original returned timestamps are preserved. No predictions
+were used to prepare the reference data. The reference_lock.json records
+provenance and per-file hashes. Source/video hashes are checked before inference.
+
+On the RTX 4090 workstation, extract this package into a NEW directory under
+~/prism and execute run_heldout.py with ~/prism/PRISM/bin/python.
+
+What runs:
+- Both unseen videos (English and Russian), one unchanged Detectron2 + adaptive
+  SSIM candidate extraction per recording, then the existing frozen SigLIP gate.
+- Whisper Small once per recording (explicit language, no presenter trim because
+  no presenter-start label was supplied), then the actual production midpoint
+  assignment on both raw and gate-forwarded intervals.
+- Time-weighted visibility precision, recall, F1 and IoU; one-to-one candidate
+  starts at 0.5/1/2 s, typed visibility edges; timing-based speech assignment
+  scores and conservation checks; component wall times.
+- All raw predictions and ASR results are written before accuracy is scored.
+  They can be reused for subsequent OCR/description and report experiments.
+
+Important limitations:
+- The comparison isolates pre-OCR gating, not the complete original and improved
+  pipelines. Candidate start F1 includes reacquisitions and subdivisions; actual
+  slide semantics are not directly evaluated. Midpoint-based alignment labels
+  come from verified screen intervals, not a manual speech transcript.
+- No OCR, ASR word error rate, speaker identity or semantic alignment claims.
+  Legacy speech rate/filler metrics are not used (English-specific logic).
+- Frozen English/Russian OCR labels and exact frame hashes are included for the
+  subsequent separate benchmark. The current hybrid OCR backend explicitly
+  supports English only; Russian must be evaluated with an appropriate backend.
+- Neither recording is representative of all presentations in its language.
+
+No model training, no new packages, no source modifications, no paid API.
+The existing verified weights, environments and gate configuration are required.
+If integrity checks fail, stop and report the output instead of changing code.

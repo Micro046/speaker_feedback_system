@@ -27,8 +27,12 @@ def _push_log(log_lines: List[str], message: str) -> str:
 
 
 def _new_run_directory():
-    output_root = PROJECT_ROOT / "data" / "outputs" / "gradio"
-    output_root.mkdir(parents=True, exist_ok=True)
+    output_root = Path(os.environ.get("PRISM_REPORT_ROOT", str(Path.home() / "prism" / "release_reports")))
+    if output_root.is_symlink() or output_root.resolve().is_relative_to(PROJECT_ROOT.resolve()):
+        raise RuntimeError("Reports must remain outside the repository.")
+    output_root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if output_root.stat().st_uid != os.getuid() or output_root.stat().st_mode & 0o077:
+        raise RuntimeError("Report directory must be owner-only.")
     return Path(tempfile.mkdtemp(prefix=time.strftime("%Y%m%d_%H%M%S_"), dir=output_root))
 
 
@@ -38,6 +42,10 @@ def generate_report_pdf_from_video(
     speech_only: bool = False,
     *,
     on_focus=None,
+    local_slides=False,
+    input_mode="camera_or_mixed",
+    ocr_mode="legacy",
+    region_text="",
 ):
     if not video_path:
         raise ValueError("Video file is required.")
@@ -51,34 +59,41 @@ def generate_report_pdf_from_video(
     speech_cfg = thresholds["speech"]
     slides_cfg = thresholds["slides"]
     whisper_model_size = os.getenv("WHISPER_MODEL_SIZE", "small")
-    language = os.getenv("WHISPER_LANGUAGE", "en")
-
-    logs_text = _push_log(
-        log_lines, "Transcribing speech locally" if speech_only else "Step 1/7: Speech analysis"
-    )
-    yield logs_text, None
+    language = "en" if local_slides else os.getenv("WHISPER_LANGUAGE", "en")
+    if speech_only and local_slides:
+        raise ValueError("Choose exactly one analysis mode.")
 
     def speech_stage():
         return analyze_speech_tool(
             video_path=video_path,
             language=language,
-            whisper_model_size=whisper_model_size,
+            whisper_model_size="small" if local_slides else whisper_model_size,
             intelligibility_segment_len=speech_cfg["intelligibility_segment_len"],
             presenter_start_sec=presenter_start_sec,
         )
 
+    if local_slides:
+        from .local_pipeline import run_local_report
+        yield from run_local_report(
+            video_path,presenter_start_sec,_new_run_directory(),speech_stage,slides_cfg,on_focus,
+            lambda message: _push_log(log_lines,message),input_mode,ocr_mode,region_text,
+        )
+        return
+
+    yield _push_log(log_lines, "Transcribing speech locally" if speech_only else "Step 1/7: Speech analysis"), None
+
     if speech_only:
         # This path needs neither a detector checkpoint nor an OpenRouter key.
+        if language != "en":
+            raise ValueError("The release rehearsal guide supports English speech only.")
         speech = speech_stage()
         directory = _new_run_directory()
-        guide = render_guide(
-            directory / "presentation_feedback_report.pdf",
-            {},
-            {},
-            words_from_speech(speech),
-            Path(video_path).stem.replace("_", " "),
-            on_focus=on_focus,
-        )
+        from .reporting.coaching_release.adapter import write_coaching
+        words=words_from_speech(speech)
+        guide,diagnostics,plan,audio_duration=write_coaching(
+            directory,video_path,words,presenter_start_sec,speech["video_duration_sec"],
+            title=Path(video_path).stem.replace("_"," "),on_focus=on_focus)
+        (directory/"speech_words.json").write_text(json.dumps(words,ensure_ascii=False,allow_nan=False),encoding="utf8")
         yield _push_log(log_lines, "Speech-only rehearsal guide ready"), str(guide)
         return
 
@@ -154,9 +169,13 @@ def generate_report_pdf_from_video(
     yield logs_text, results["paths"]["combined_pdf"]
 
 
-def report_downloads(video_path, presenter_start_sec, speech_only=False, *, on_focus=None):
+def report_downloads(video_path, presenter_start_sec, speech_only=False, *, on_focus=None,
+                     local_slides=False,input_mode="camera_or_mixed",ocr_mode="legacy",region_text="",include_diagnostics=False):
     for log, guide in generate_report_pdf_from_video(
-        video_path, presenter_start_sec, speech_only, on_focus=on_focus
+        video_path, presenter_start_sec, speech_only, on_focus=on_focus,
+        local_slides=local_slides,input_mode=input_mode,ocr_mode=ocr_mode,region_text=region_text
     ):
         appendix = Path(guide).with_name("technical_report.pdf") if guide else None
-        yield log, guide, str(appendix) if appendix and appendix.is_file() else None
+        diagnostics = Path(guide).with_name("coaching_diagnostics.pdf") if guide else None
+        result=(log, guide, str(appendix) if appendix and appendix.is_file() else None)
+        yield (*result,str(diagnostics) if diagnostics and diagnostics.is_file() else None) if include_diagnostics else result

@@ -1,0 +1,13 @@
+event,previous_screen_id,next_screen_id,next_screen_description,draft_window_start_sec,draft_window_end_sec,verified_time_sec,notes
+visibility_start,none,EN01,How AI changes my contribution to Wikipedia,37,38,38,Stage-to-slide crossfade; verify first dominant informative slide
+change,EN01,EN02,About me,52,52.5,52.5,
+change,EN02,EN03,One big idea,78.5,79,79,
+change,EN03,EN04,My thesis,86.5,87,87,
+change,EN04,EN05,Let me explain,113.5,114,114,
+change,EN05,EN06,Therefore,179.5,180,180,
+change,EN06,EN07,Notable contemporary Ukrainians,211,211.5,211.5,
+change,EN07,EN08,Practical applications of AI — section title,248.5,249,249,Distinct title slide; verify
+change,EN08,EN09,Practical applications — body,257,257.5,257.5,
+change,EN09,EN10,Examples,270,275,273,No narrow hint; verify full interval
+change,EN10,EN11,Thanks!,312.5,313,313,
+visibility_end,EN11,none,End of visible slide / video,334,335.01,335.01,Crossfade to audience; if visible through end use video duration

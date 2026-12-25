@@ -1,3 +1,5 @@
+> Historical documentation for the earlier workflow. For the local release see [current setup](../docs/local-release.md) and [release evaluation](../evaluation/RELEASE_RESULTS.md).
+
 # Set up PRISM
 
 [Project overview](../README.md) · [Code guide](code-guide.md) · [Evaluation](../evaluation/README.md)

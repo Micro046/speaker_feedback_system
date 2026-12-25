@@ -1,0 +1,31 @@
+{
+  "model": {
+    "model_id": "google/siglip2-base-patch16-224",
+    "revision": "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
+    "torch": "2.9.1+cu128",
+    "transformers": "5.3.0",
+    "device": "cuda"
+  },
+  "positive_labels": [
+    "a presentation slide containing informative text, diagrams or images",
+    "a projected presentation slide containing content for an audience",
+    "a computer screen showing a website or software demonstration"
+  ],
+  "negative_labels": [
+    "a speaker standing on a stage in front of a decorative conference backdrop",
+    "a talking head or close-up of a person speaking without presentation slides",
+    "an event branding card containing only a conference logo"
+  ],
+  "decision_rule": "max_positive_logit > max_negative_logit",
+  "representative_frame": "interval midpoint, full frame",
+  "batch_size": 8,
+  "rejection_threshold": -1.401395320892334,
+  "routing_rule": {
+    "margin_above_zero": "accepted",
+    "margin_above_threshold_to_zero": "uncertain_forward_to_ocr",
+    "margin_at_or_below_threshold": "rejected"
+  },
+  "status": "development_tuned_not_independently_validated",
+  "processor_use_fast": true,
+  "source_commit": "0adf4d5573aa1d1bf136e0d690b2478abbf23ef5"
+}

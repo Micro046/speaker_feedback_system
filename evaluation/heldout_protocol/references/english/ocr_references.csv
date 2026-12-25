@@ -1,0 +1,37 @@
+sample_id,requested_time_sec,frame_file,status,reference_text,notes,human_verified,frame_sha256
+1,13.959,ocr_frames/frame_01_13.959s.png,no_screen,,Host/stage shot; no informative slide visible.,YES,31615c6cff1da55e51e5ea3be4f99aed0e4ca35155ed497ba59d65ad6983e8d7
+2,41.876,ocr_frames/frame_02_41.876s.png,readable,"How AI changes my contribution to Wikipedia – from a volunteer perspective
+Anton Protsiuk (user:Aced)
+Ukrainian Wikipedia / Wikimedia Ukraine",Opening title; verify spelling.,YES,0001ad1c12662974a6936be8368ec55bc12b8256b2a5c4b1993db0d2a050dfab
+3,69.794,ocr_frames/frame_03_69.794s.png,readable,"About me
+Ukrainian Wikipedia editor & admin for 12+ years
+Other roles in the movement (e.g. Wikimedia Ukraine’s programs head), but they are less relevant for this talk
+Zack McCune, CC BY-SA 4.0",Includes authored photo credit.,YES,149d00c88ed074882442fbe4a2ee7e142f7bdc46d521df523f70f92ec8515fe3
+4,97.711,ocr_frames/frame_04_97.711s.png,readable,"My thesis
+Spend whatever limited volunteer time I have on writing new articles from scratch rather than translating from other language editions",Only main slide text.,YES,b6beefca471f6b2b5ddb551898f5e3405406d5d6fa80d215462d799823fc6c9d
+5,125.629,ocr_frames/frame_05_125.629s.png,readable,"Let me explain
+Increasingly efficient AI-powered automatic translation is dismantling language barriers
+Over time, automatic translation will increasingly be embedded in tech products:
+outside Wikimedia (e.g. in browsers);
+inside Wikimedia (e.g. better and faster translation tools).",Same slide as sample 6; compare both frames.,YES,c6339dddf0effe12918c26b5e96dbf23773ba4266c69bd51deb99d30aadfb9c3
+6,153.546,ocr_frames/frame_06_153.546s.png,readable,"Let me explain
+Increasingly efficient AI-powered automatic translation is dismantling language barriers
+Over time, automatic translation will increasingly be embedded in tech products:
+outside Wikimedia (e.g. in browsers);
+inside Wikimedia (e.g. better and faster translation tools).",Same slide as sample 5; compare both frames.,YES,06f13b7a80255cff24586f9133ddba1dcb7f18ea89fd018912b3f308ea344d7f
+7,181.464,ocr_frames/frame_07_181.464s.png,readable,"Therefore
+I prefer spending my time creating new articles from scratch, where I can compile and evaluate information from multiple disparate sources – a complex creative task that existing AI systems can’t do well (at least yet)",Same slide as sample 8; decorative emoji omitted.,YES,99872b8bd04214942449de7c3d2cf5eba6f6091cd4b04f49b17603ef9e5b1482
+8,209.381,ocr_frames/frame_08_209.381s.png,readable,"Therefore
+I prefer spending my time creating new articles from scratch, where I can compile and evaluate information from multiple disparate sources – a complex creative task that existing AI systems can’t do well (at least yet)",Same slide as sample 7; decorative emoji omitted.,YES,2b601c7f051541b129ad08c4cb267201664c28802d85059404f473f1cd350ce7
+9,237.299,ocr_frames/frame_09_237.299s.png,partly_readable,"So, I write mostly about notable contemporary Ukrainians
+mostly about women to address the gender gap)
+Three of the Ukrainian journalists & human rights activists I wrote about (photos: Lviv Media Forum, CC BY-SA 4.0)",Speaker inset occludes part of heading; do not infer hidden text. Check at native resolution.,YES,7cbd35371f86009f790556d405097621518e5f1e7e7435474f7f74b1b83e0b45
+10,265.216,ocr_frames/frame_10_265.216s.png,partly_readable,"AI systems aren’t especially helpful for the work of writing Wikipedia articles itself, but they are quite good for backend tasks",Heading partly occluded by presenter inset; body readable.,YES,680650ca1bec7d5160eed17900570c60d0651f8eb578300cf84144117e79c321
+11,293.134,ocr_frames/frame_11_293.134s.png,readable,"Examples
+Help with finding online sources (addition to Google)
+Summarizing long texts to find a needle in a haystack while doing research
+Helping a non-tech guy like me with complicated tech questions (e.g. complex templates)",Main authored text.,YES,24f6f0ccaa6b5ddee5b416c4d9fbbae0d5de9132144eed0d9301ab338fbaa75e
+12,321.051,ocr_frames/frame_12_321.051s.png,readable,"Thanks!
+I’m happy to chat more about this & about the many other use cases for AI in affiliate work
+My email is anton.protsiuk@wikimedia.org.ua
+Or look me up on Facebook & in the Wikimania chat on Telegram: Anton Protsiuk",Publicly displayed presenter contact is included for internal transcription checking; avoid reproducing it unnecessarily in public reports.,YES,facd3462550b470166bfc8d1de317bbecc28b6e34bc9ab71d114f202602b3517

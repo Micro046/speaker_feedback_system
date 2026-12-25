@@ -19,3 +19,14 @@ data/
 *.wav
 *.mp3
 *.flac
+
+# Local release assets and generated outputs
+*.webm
+*.m4a
+*.ogg
+*.env
+*-local-config.json
+release_reports/
+private_reports/
+evidence/
+no_upload/

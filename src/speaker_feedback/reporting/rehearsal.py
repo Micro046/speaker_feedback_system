@@ -2,13 +2,6 @@
 
 import re
 from pathlib import Path
-from xml.sax.saxutils import escape
-
-from reportlab.lib.colors import HexColor
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle
-from reportlab.pdfgen.canvas import Canvas
-from reportlab.platypus import Paragraph
 
 
 def timestamp(sec):
@@ -375,151 +368,13 @@ def replay_items(words, focus, content, visual, bounds=None):
     return sorted(items, key=lambda x: x["start"])
 
 
-INK, TEAL, MUTED, RULE = "#142D40", "#006F66", "#496172", "#CEDDDC"
-WIDTH, HEIGHT = A4
-
-
-class Guide:
-    def __init__(self, path, title):
-        self.pdf = Canvas(str(path), pagesize=A4)
-        self.pdf.setTitle(title + " | PRISM rehearsal guide")
-        self.title = title
-
-    def box(self, x, top, width, height, color):
-        self.pdf.setFillColor(HexColor(color))
-        self.pdf.rect(x, HEIGHT - top - height, width, height, stroke=0, fill=1)
-
-    def text(self, top, value, size=13, font="Helvetica", color=INK, x=44, width=507, height=55):
-        # Bound every block independently so long filenames or transcripts cannot overlap.
-        value = " ".join(str(value).split())
-
-        def block(s):
-            p = Paragraph(
-                escape(s),
-                ParagraphStyle(
-                    "guide",
-                    fontName=font,
-                    fontSize=size,
-                    leading=size * 1.28,
-                    textColor=HexColor(color),
-                ),
-            )
-            return p, p.wrap(width, height)[1]
-
-        p, h = block(value)
-        if h > height:
-            lo, hi = 0, len(value)
-            while lo < hi:
-                mid = (lo + hi + 1) // 2
-                if block(value[:mid] + "...")[1] <= height:
-                    lo = mid
-                else:
-                    hi = mid - 1
-            p, h = block(value[:lo].rsplit(" ", 1)[0] + "...")
-        p.drawOn(self.pdf, x, HEIGHT - top - h)
-
-    def label(self, y, value, x=44):
-        self.text(
-            y, value.upper(), 10, "Helvetica-Bold", TEAL, x=x, width=WIDTH - x - 44, height=15
-        )
-
-    def frame(self, number, total, reviewed):
-        self.box(0, 0, WIDTH, 7, TEAL)
-        self.text(30, "PRISM", 17, "Helvetica-Bold", TEAL)
-        self.text(33, self.title, 11, "Helvetica-Bold", MUTED, x=125, width=426, height=16)
-        self.box(44, 64, 507, 1, RULE)
-        self.box(44, 782, 507, 1, RULE)
-        mode = "Editor-reviewed practice notes" if reviewed else "Automated practice notes"
-        self.text(
-            795, mode + "   /   Check transcript wording against the recording.", 9, color=MUTED
-        )
-        self.text(794, f"{number} / {total}", 10, "Helvetica-Bold", x=521, width=40)
-
-    def first(self, f):
-        self.label(84, "Rehearsal focus   /   " + span(f))
-        self.text(105, f["headline"], 24, "Helvetica-Bold", height=63)
-        self.box(44, 178, 507, 114, "#F1F4F6")
-        self.label(191, "From your transcript", 60)
-        self.text(212, f["text"], 14, "Times-Roman", x=60, width=475, height=74)
-        self.label(314, "What to keep" if f.get("keep") else "What to listen for")
-        self.text(335, f.get("keep") or f["why"], 13, height=69)
-        self.text(413, "WHAT TO TRY", 10, "Helvetica-Bold", "#934710")
-        self.text(
-            434,
-            f["why"]
-            if f.get("keep")
-            else "Compare the original with a take that changes only the timing."
-            if f.get("kind") == "Delivery cue"
-            else f["cue"],
-            13,
-            height=69,
-        )
-        self.box(44, 513, 507, 151, "#E5F5EF")
-        self.box(44, 513, 4, 151, TEAL)
-        self.label(528, f.get("kind", "Suggested wording") + "   /   Next take", 60)
-        if f.get("kind") == "Delivery cue":
-            self.text(553, f["cue"], 15, "Helvetica-Bold", x=60, width=475, height=81)
-        else:
-            self.text(
-                550,
-                f["example"],
-                14,
-                "Times-Roman",
-                x=60,
-                width=475,
-                height=58 if f.get("keep") else 95,
-            )
-            if f.get("keep"):
-                self.text(611, f["cue"], 11.5, x=60, width=475, height=48)
-        self.label(692, "Check after one playback")
-        self.text(715, f["check"], 15, "Helvetica-Bold", height=60)
-
-    def replay(self, items):
-        self.label(90, "Replay guide")
-        self.text(110, "Check the rest of your talk", 25, "Helvetica-Bold")
-        self.text(
-            147,
-            "Replay each excerpt. Decide what to keep and what to change.",
-            12,
-            color=MUTED,
-        )
-        step = min(235, 540 / len(items))
-        for i, item in enumerate(items):
-            top = 174 + i * step
-            self.box(44, top, 507, 1, RULE)
-            self.label(top + 16, span(item))
-            self.text(top + 12, item["title"], 16, "Helvetica-Bold", x=170, width=381, height=24)
-            self.text(top + 44, item["text"], 13, "Times-Italic", color=MUTED, height=52)
-            self.text(top + 103, item["cue"], 12.5, height=66)
-        if len(items) < 3:
-            top = 174 + len(items) * 193
-            self.box(44, top, 507, 1, RULE)
-            self.label(top + 17, "After playback")
-            self.text(top + 42, "What worked well enough to keep?", 15, "Helvetica-Bold")
-            for offset in range(90, 710 - int(top), 32):
-                self.box(44, top + offset, 507, 0.7, RULE)
-            if len(items) == 1:
-                self.box(44, top + 159, 507, 36, "#FFFFFF")
-                self.text(top + 163, "What will you change on the next take?", 15, "Helvetica-Bold")
-        self.box(44, 719, 507, 46, "#F9F2E4")
-        self.text(
-            732,
-            "Keep one change per take so you can hear what helped.",
-            12,
-            "Helvetica-Bold",
-            x=60,
-            width=475,
-        )
-
-
 def span(item):
     return timestamp(item["start"]) + " - " + timestamp(item["end"])
 
 
 def render_guide(
-    path: Path, content, visual, words, title="Presentation", notes=None, *, on_focus=None
+    path: Path, content, visual, words, title="Presentation", notes=None, *, on_focus=None, multimodal_review=None
 ):
-    guide = Guide(path, title)
     if notes:
         focus, *items = [dict(item, **find_excerpt(words, item["quote"])) for item in notes]
     else:
@@ -547,22 +402,12 @@ def render_guide(
             ]
         focus = screen_example(words, content) or choose_exercise(words)
         items = replay_items(words, focus, content, visual, bounds) if focus else []
-    guide.frame(1, 2 if items else 1, bool(notes))
-    if focus:
-        guide.first(focus)
-    else:
-        guide.label(100, "Recording check")
-        guide.text(135, "Check the speech track", 26, "Helvetica-Bold")
-        guide.text(
-            205,
-            "No reliable timed excerpt was selected. Check the audio, presenter start time and transcript names against the recording before trying again.",
-            height=100,
-        )
-    if items:
-        guide.pdf.showPage()
-        guide.frame(2, 2, bool(notes))
-        guide.replay(items)
-    guide.pdf.save()
+    show_slides = bool(multimodal_review and multimodal_review.get("candidates"))
+    from .rehearsal_timeline import timeline_entries, write_timeline_pdf
+    entries = timeline_entries(focus, items, multimodal_review)
+    write_timeline_pdf(path, title, entries, has_screen_review=show_slides,
+                       screen_triggers=any(e["source"] != "Transcript" for e in entries),
+                       editor_reviewed=bool(notes))
     if on_focus is not None:
         on_focus(focus)
     return path

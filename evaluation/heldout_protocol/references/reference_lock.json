@@ -1,0 +1,40 @@
+{
+  "status": "frozen_before_heldout_prediction",
+  "date": "2026-12-23",
+  "human_verified_input_sha256": "f615617eae86f493123628b6916b6f6b7534c96cef293db85ac7021e51084207",
+  "original_annotation_packet_sha256": "a1a3e8769505e6a30264aa2d40b162e907b005ecbd1a94159a748ff23ef2cbe6",
+  "provenance": "AI-assisted annotation draft from fixed frames and preview sheets; human reviewer confirmed full recording and OCR review in both languages. On 2026-12-23 the user explicitly confirmed Russian text was checked and required no corrections. Excel exported lossy CP1252 Cyrillic as question marks. Every returned OCR text matched the original draft after CP1252 loss projection; original UTF-8 text restored, verified flags and numerical timings retained. English punctuation also restored from matching draft. Reviewer initials left blank in submitted files; no second reviewer was reported.",
+  "protocol": "Evaluate fixed code, checkpoint, prompts and semantic threshold without tuning on held-out labels. Screen boundaries are human-reviewed timestamps, not automatically generated predictions. Evaluate raw and semantic-filtered candidates, using one detector run per recording, with identical ASR output for assignment. No presenter trimming: start not supplied. OCR samples are frozen for a separate exact-frame benchmark. No ASR WER claimed.",
+  "recordings": {
+    "english": {
+      "intervals": 11,
+      "changes": 10,
+      "ocr_status_counts": {
+        "no_screen": 1,
+        "readable": 9,
+        "partly_readable": 2
+      },
+      "duration_sec": 335.01
+    },
+    "russian": {
+      "intervals": 12,
+      "changes": 11,
+      "ocr_status_counts": {
+        "partly_readable": 3,
+        "readable": 9
+      },
+      "duration_sec": 652.0
+    }
+  },
+  "files_sha256": {
+    "english/boundary_review.csv": "879f26f17a45dec48945ce525aa08045344bfb44a7cb5c908bdaf917a85059b9",
+    "english/ocr_references.csv": "453ed6a3721ed9f89ccad3f6fa30bc0eb3514386cfd5af0ab75c2cc6b137a84f",
+    "english/review_status.txt": "f5aa6aeedf6092bfab2e026978bcacf58f6f7899c34367dac5fd864280bb0458",
+    "english/screen_intervals.csv": "537b2ea4f1b4fc1192c029f9875ed75c7304123c8dd34aeb3c627eb5bcf56f98",
+    "russian/boundary_review.csv": "130d2d6f6bdce9fc4f64ec363268857afd6bab90d69041dbb0a5857fbf9beef1",
+    "russian/ocr_references.csv": "f0484fdc4cd2d9f0d080475d5a57ce74f3d9ed78bf0e1c8739eb22681eaabed6",
+    "russian/review_status.txt": "f5aa6aeedf6092bfab2e026978bcacf58f6f7899c34367dac5fd864280bb0458",
+    "russian/screen_intervals.csv": "98114c6276bd0f249eb2b44c111251b16cbe5c5a55d1c52f00a27b7f63803114",
+    "source_manifest.json": "538995be6928dbf37ce9c7d66786a44da08b26b513a6b2e444a104ad33f2f4a9"
+  }
+}
