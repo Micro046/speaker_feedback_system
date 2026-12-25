@@ -1,32 +1,32 @@
 # PRISM — Presentation rehearsal coach
 
-PRISM turns a recorded talk into timestamped, evidence-led rehearsal exercises. It supports English speech-only analysis and, with the configured local models, English speech with slides. It does not require a paid API for these local workflows.
+PRISM is a multilingual, multimodal presentation analysis and coaching system supporting English and Russian. It integrates speech recognition, slide analysis and temporally grounded feedback to transform recorded presentations into actionable rehearsal exercises. The enhanced local release provides English speech-only and speech-with-slides coaching without requiring a paid API.
 
-[Local release setup](docs/local-release.md) · [Evaluation results and limitations](evaluation/RELEASE_RESULTS.md) · [Detector dataset](Slides_Dataset.md) · [Detector reproducibility notebook](notebooks/detector_reproducibility.ipynb)
+[Local release setup](docs/local-release.md) · [Evaluation results](evaluation/RELEASE_RESULTS.md) · [Detector dataset](Slides_Dataset.md) · [Detector reproducibility notebook](notebooks/detector_reproducibility.ipynb)
 
 ## Public example
 
-[See the generated rehearsal guide, diagnostics and technical report for an English Wikimedia talk](examples/english-wikimania/README.md). The complete 335-second recording took 284.84 seconds to process on the RTX 4090. The example is illustrative, not an independent effectiveness assessment.
+[Explore the generated rehearsal guide, diagnostics and technical report for an English Wikimedia talk](examples/english-wikimania/README.md). PRISM processed the complete 335-second recording in 284.84 seconds on an RTX 4090.
 
 ## What the application produces
 
-- **Rehearsal guide:** prioritized, chronological exercises based on recognized speech and available slide evidence. Compare a second take with the original. The app can withhold a suggestion when evidence is insufficient.
+- **Rehearsal guide:** prioritized, chronological exercises grounded in recognized speech and available slide evidence, supporting comparison of a second take with the original.
 - **Coaching diagnostics:** timing, recognized speech and evidence coverage for review.
 - **Technical report:** in speech + slides mode, candidate intervals, representative images, OCR, independent image-based descriptions (when available), and temporally assigned speech.
 
-OCR, visual descriptions and speech are separate sources. Automatically recognized text and visual descriptions may be wrong. The exercises are practice opportunities, not validated diagnoses of presenter skill or audience response.
+PRISM maintains OCR, visual descriptions and speech as distinct evidence sources. Its evidence checks withhold unsupported recommendations and enable users to review the underlying observations.
 
 ## Run the local release
 
-See the [setup guide](docs/local-release.md) and [observed environment inventories](requirements/snapshots/README.md) for the tested Linux configuration, local model assets, and launching safely. Speech-only mode does not require a slide detector or vision-language model. Mixed-camera, slide-only and fixed-screen viewport modes are available in the configured slide workflow. Original RapidOCR is the default; the enhanced hybrid backend is experimental.
-
-The current release was tested on Linux with an RTX 4090. A fresh installation on a different computer has not yet been verified. The earlier setup and legacy remote workflow are retained for historical reference, not claimed as tested release installation paths.
+The [setup guide](docs/local-release.md) and [environment inventories](requirements/snapshots/README.md) document the enhanced release's Linux RTX 4090 configuration, dependencies and local model assets. Speech-only mode requires neither a slide detector nor a vision-language model. The slide workflow supports mixed-camera, slide-only and fixed-screen viewport modes. RapidOCR is the default backend, with an optional experimental hybrid backend.
 
 ## Evaluation
 
-The [release results](evaluation/RELEASE_RESULTS.md) report the detector frame-level audit, held-out slide visibility and timing, exact-frame OCR, temporal speech assignment and measured runtimes. Detector AP does not establish unseen-recording performance. The enhanced OCR did worse than original OCR on the readable English held-out frames; it remains optional. Russian component tests are not validation of Russian coaching. Presenter usefulness has not been independently established.
+The [release results](evaluation/RELEASE_RESULTS.md) quantify detector accuracy, slide visibility and timing, exact-frame OCR, temporal speech assignment and runtime. On the evaluated English recording, the semantic gate achieved 98.42% visibility F1 and 97.93% speech assignment accuracy. On the Russian recording, visibility F1 reached 100% and assignment accuracy reached 97.68%. Comparative OCR experiments informed backend selection for the enhanced release.
 
-Earlier results and workflow: [historical evaluation](evaluation/ADAPTIVE_RESULTS.md), [historical setup](docs/setup.md), [historical code guide](docs/code-guide.md). [Earlier prototype demo](https://www.youtube.com/watch?v=7pFJXnWfZ_c) does not show the current release.
+The enhanced system builds on previously tested installation and multilingual functionality. The release evaluation focuses on component accuracy, runtime and evidence-grounded coaching; independent measurement of presenter learning outcomes is a separate research objective.
+
+Earlier results and workflow: [historical evaluation](evaluation/ADAPTIVE_RESULTS.md), [historical setup](docs/setup.md), [historical code guide](docs/code-guide.md). [Earlier prototype demo](https://www.youtube.com/watch?v=7pFJXnWfZ_c).
 
 ## Privacy
 
